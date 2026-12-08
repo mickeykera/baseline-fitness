@@ -1,0 +1,200 @@
+import { useMemo, useState } from 'react'
+import {
+  todayISO, isoAddDays, formatDate, weekStart, kgToDisplay, displayToKg,
+  weightUnit, sessionVolume, daysAgoISO,
+} from '../lib'
+import { useApp } from '../store'
+import { Empty, Field, Icon, Stat } from '../ui'
+
+function WeightChart({ entries, units }: { entries: { date: string; kg: number }[]; units: 'metric' | 'imperial' }) {
+  const data = [...entries].sort((a, b) => a.date.localeCompare(b.date))
+  if (data.length < 2) return null
+  const w = 720, h = 230
+  const pad = { l: 44, r: 14, t: 16, b: 28 }
+  const vals = data.map((d) => kgToDisplay(d.kg, units))
+  let min = Math.min(...vals)
+  let max = Math.max(...vals)
+  const span = Math.max(max - min, units === 'metric' ? 1 : 2)
+  min -= span * 0.15
+  max += span * 0.15
+  const start = new Date(data[0].date + 'T12:00:00').getTime()
+  const end = new Date(data[data.length - 1].date + 'T12:00:00').getTime()
+  const x = (iso: string) => {
+    const t = new Date(iso + 'T12:00:00').getTime()
+    return pad.l + ((t - start) / Math.max(1, end - start)) * (w - pad.l - pad.r)
+  }
+  const y = (v: number) => pad.t + (1 - (v - min) / (max - min)) * (h - pad.t - pad.b)
+  const pts = data.map((d) => `${x(d.date)},${y(kgToDisplay(d.kg, units))}`)
+  const area = `M ${x(data[0].date)} ${h - pad.b} L ${pts.join(' L ')} L ${x(data[data.length - 1].date)} ${h - pad.b} Z`
+  const ticks = [min + (max - min) * 0.1, (min + max) / 2, max - (max - min) * 0.1]
+  const labelIdx = [0, Math.floor(data.length / 2), data.length - 1]
+
+  return (
+    <svg className="chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Bodyweight trend">
+      <defs>
+        <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#17392a" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#17392a" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      {ticks.map((t, i) => (
+        <g key={i}>
+          <line className="gridline" x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} />
+          <text className="axis" x={pad.l - 7} y={y(t) + 3} textAnchor="end">{t.toFixed(1)}</text>
+        </g>
+      ))}
+      <path className="area" d={area} />
+      <polyline className="line" points={pts.join(' ')} />
+      {data.map((d, i) => (
+        <circle key={d.date + i} className="dot" cx={x(d.date)} cy={y(kgToDisplay(d.kg, units))} r={i === data.length - 1 ? 4.5 : 2.5} />
+      ))}
+      {labelIdx.map((i) => (
+        <text key={i} className="axis" x={x(data[i].date)} y={h - 8} textAnchor={i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'}>
+          {formatDate(data[i].date)}
+        </text>
+      ))}
+    </svg>
+  )
+}
+
+export function Progress() {
+  const { state, update, toast } = useApp()
+  const profile = state.profile!
+  const unit = weightUnit(profile.units)
+  const sorted = [...state.weights].sort((a, b) => a.date.localeCompare(b.date))
+  const latest = sorted[sorted.length - 1]
+  const first = sorted[0]
+  const last7 = sorted.filter((w) => w.date >= daysAgoISO(7))
+  const avg7 = last7.length ? last7.reduce((t, w) => t + w.kg, 0) / last7.length : null
+  const [entry, setEntry] = useState(sorted.length ? kgToDisplay(latest.kg, profile.units).toFixed(1) : '')
+
+  const weeks = useMemo(() => {
+    const out: { start: string; count: number }[] = []
+    const ws = weekStart(todayISO())
+    for (let i = 7; i >= 0; i--) {
+      const start = isoAddDays(ws, -i * 7)
+      const end = isoAddDays(start, 6)
+      out.push({ start, count: state.sessions.filter((s) => s.date >= start && s.date <= end).length })
+    }
+    return out
+  }, [state.sessions])
+
+  const maxWeek = Math.max(1, ...weeks.map((w) => w.count))
+  const change = latest && first ? latest.kg - first.kg : 0
+
+  function saveWeight() {
+    const v = Number(entry)
+    if (!v || v < 25) { toast('Enter a valid weight'); return }
+    const kg = Math.round(displayToKg(v, profile.units) * 10) / 10
+    update((s) => ({
+      ...s,
+      weights: [...s.weights.filter((w) => w.date !== todayISO()), { date: todayISO(), kg }],
+    }))
+    toast('Weigh-in saved', 'lime')
+  }
+
+  return (
+    <div className="stack" style={{ gap: 18 }}>
+      <div className="page-head" style={{ marginBottom: 0 }}>
+        <div>
+          <div className="eyebrow">Progress</div>
+          <h1>The trend is the truth.</h1>
+          <div className="sub">One noisy point means nothing. The line and the weekly average do.</div>
+        </div>
+        <div className="badge line"><Icon name="scale" size={12} /> {unit}</div>
+      </div>
+
+      <div className="stat-grid">
+        <Stat k="Current" v={latest ? kgToDisplay(latest.kg, profile.units).toFixed(1) : '—'} unit={latest ? ` ${unit}` : ''} d={latest ? formatDate(latest.date, { month: 'short', day: 'numeric', year: 'numeric' }) : 'No weigh-ins yet'} />
+        <Stat k="7-day average" v={avg7 ? kgToDisplay(avg7, profile.units).toFixed(1) : '—'} unit={avg7 ? ` ${unit}` : ''} d="Smooths daily water swings" />
+        <Stat k="Since start" v={latest ? `${change > 0 ? '+' : ''}${kgToDisplay(change, profile.units).toFixed(1)}` : '—'} unit={latest ? ` ${unit}` : ''} d={first ? `From ${kgToDisplay(first.kg, profile.units).toFixed(1)} on ${formatDate(first.date)}` : ''} />
+        <Stat k="Sessions" v={state.sessions.length} unit=" total" d={`${weeks[7].count} in the last 7 days`} />
+      </div>
+
+      <div className="grid progress-grid">
+        <div className="card pad">
+          <div className="row between" style={{ marginBottom: 10 }}>
+            <div>
+              <div className="eyebrow no-rule">Bodyweight</div>
+              <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400 }}>All weigh-ins</h3>
+            </div>
+            <span className="tiny dim">{sorted.length} {sorted.length === 1 ? 'point' : 'points'}</span>
+          </div>
+          {sorted.length >= 2 ? (
+            <WeightChart entries={sorted} units={profile.units} />
+          ) : (
+            <Empty icon="scale" title="Two points make a trend" text="Log a weigh-in today and again in a few days. Daily weight is mostly water — the line is what matters." />
+          )}
+          <div className="divider" style={{ margin: '14px 0' }} />
+          <div className="weigh-row">
+            <Field label={`Today's weight (${unit})`}>
+              <input className="input" type="number" inputMode="decimal" step={0.1} value={entry} onChange={(e) => setEntry(e.target.value)} placeholder="0.0" style={{ width: 140 }} />
+            </Field>
+            <button className="btn" onClick={saveWeight}>Save weigh-in</button>
+            {latest && <span className="tiny dim hint">Replaces today’s entry</span>}
+          </div>
+        </div>
+
+        <div className="card pad">
+          <div className="eyebrow no-rule">Adherence</div>
+          <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400, marginBottom: 14 }}>Sessions per week</h3>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 150 }}>
+            {weeks.map((w, i) => (
+              <div key={w.start} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, height: '100%' }}>
+                <div style={{
+                  flex: 1, width: '100%', borderRadius: 6,
+                  background: 'var(--paper-2)', display: 'flex', alignItems: 'flex-end',
+                  overflow: 'hidden',
+                }} title={`Week of ${formatDate(w.start)}: ${w.count} sessions`}>
+                  <div style={{
+                    width: '100%', borderRadius: 5,
+                    height: w.count ? `${Math.max(8, (w.count / maxWeek) * 100)}%` : 0,
+                    background: i === 7 ? 'var(--lime-deep)' : 'var(--ink)',
+                    transition: 'height 0.4s cubic-bezier(0.2,0.8,0.2,1)',
+                  }} />
+                </div>
+                <span className="tiny mono" style={{ fontSize: 9, color: 'var(--muted)' }}>{w.count || '·'}</span>
+                <span className="tiny" style={{ fontSize: 9, color: 'var(--muted)' }}>{formatDate(w.start, { month: 'numeric', day: 'numeric' })}</span>
+              </div>
+            ))}
+          </div>
+          <div className="callout" style={{ marginTop: 16 }}>
+            <Icon name="info" size={15} />
+            <div>Target: <b>{state.plan!.days.length} sessions</b> most weeks. Missing one isn’t failure — missing three weeks in a row is the signal to make the plan smaller.</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="card pad">
+        <div className="row between" style={{ marginBottom: 8 }}>
+          <h3 style={{ fontWeight: 650, fontSize: 15 }}>Recent sessions</h3>
+          <span className="badge">{state.sessions.length} logged</span>
+        </div>
+        {state.sessions.length === 0 ? (
+          <Empty icon="train" title="No sessions yet" text="Your first workout is the only one that matters. It is waiting in Train." />
+        ) : (
+          [...state.sessions].reverse().slice(0, 8).map((s) => (
+            <div className="food-row" key={s.id}>
+              <span style={{ width: 34, height: 34, borderRadius: 9, background: 'var(--paper-2)', display: 'grid', placeItems: 'center', flex: 'none' }}>
+                <Icon name="train" size={16} />
+              </span>
+              <div style={{ minWidth: 0 }}>
+                <div className="fname">{s.dayName}</div>
+                <div className="fmeta">{formatDate(s.date, { weekday: 'short', month: 'short', day: 'numeric' })} · {s.exercises.reduce((n, e) => n + e.sets.length, 0)} sets · {Math.round(s.durationSec / 60)} min</div>
+              </div>
+              <div className="fkcal" style={{ fontSize: 15 }}>{Math.round(kgToDisplay(sessionVolume(s), profile.units)).toLocaleString()} <span className="tiny dim">{unit}</span></div>
+              <button className="icon-btn" style={{ width: 30, height: 30 }} aria-label="Delete session"
+                onClick={() => update((st) => ({ ...st, sessions: st.sessions.filter((x) => x.id !== s.id) }))}>
+                <Icon name="trash" size={13} />
+              </button>
+            </div>
+          ))
+        )}
+      </div>
+
+      <p className="disclaimer">
+        Scale weight includes food, water, glycogen and waste. Judge the 7-day average over 2–3 weeks, not any single morning.
+      </p>
+    </div>
+  )
+}
