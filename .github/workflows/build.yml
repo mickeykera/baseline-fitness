@@ -3,6 +3,11 @@ name: build
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.gitignore'
+      - 'release/**'
   workflow_dispatch:
 
 jobs:

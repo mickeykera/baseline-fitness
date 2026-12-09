@@ -147,11 +147,10 @@ keytool -genkey -v -keystore android/keystore/baseline-release.jks -alias baseli
 ```
 
 `android/app/build.gradle` picks that keystore up automatically and signs the release APK.
-The local build in this repository uses a self-signed key with the alias `baseline`; the
-build-time passwords default to `baseline-local` and can be overridden with
-`-PBASELINE_STORE_PASSWORD=… -PBASELINE_KEY_PASSWORD=…`. **If you plan to publish, generate
+The CI restores the same keystore from repository secrets. **If you plan to publish, generate
 your own keystore and keep it private and backed up** — losing it prevents updates to an
-installed app.
+installed app. Supply passwords at build time with
+`-PBASELINE_STORE_PASSWORD=… -PBASELINE_KEY_PASSWORD=…`; never commit the keystore.
 
 Ready-to-install builds are in `release/`:
 
