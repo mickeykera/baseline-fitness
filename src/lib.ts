@@ -390,7 +390,7 @@ export const PROVIDER_META: Record<Provider, { name: string; cost: string; note:
     name: 'OpenRouter',
     cost: 'Free models',
     note: 'One key, many models. Pick a model whose id ends in “:free”.',
-    models: ['meta-llama/llama-3.3-70b-instruct:free', 'google/gemma-3-27b-it:free', 'deepseek/deepseek-chat-v3-0324:free'],
+    models: ['google/gemma-4-31b-it:free', 'nvidia/nemotron-3.5-lightning:free', 'liquid/lfm-3-1.7b:free'],
   },
   ollama: {
     name: 'Ollama (local)',
