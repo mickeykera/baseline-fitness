@@ -100,7 +100,7 @@ export function Train() {
     if (restEnd != null && now >= restEnd) {
       setRestEnd(null)
       beep()
-      toast('Rest done — next set', 'lime')
+      toast('Rest done — next set', 'blue')
     }
   }, [now, restEnd, toast])
 
@@ -211,7 +211,7 @@ export function Train() {
           <div><div className="eyebrow">Session complete</div><h1>Work done.</h1></div>
         </div>
         <div className="card pad" style={{ textAlign: 'center', padding: '44px 24px' }}>
-          <div style={{ width: 64, height: 64, borderRadius: 18, background: 'var(--lime)', display: 'grid', placeItems: 'center', margin: '0 auto 18px' }}>
+          <div style={{ width: 64, height: 64, borderRadius: 18, background: 'var(--blue)', display: 'grid', placeItems: 'center', margin: '0 auto 18px' }}>
             <Icon name="check" size={30} />
           </div>
           <h2 style={{ fontFamily: 'var(--display)', fontWeight: 400, fontSize: 34 }}>{finished.dayName}</h2>
@@ -221,7 +221,7 @@ export function Train() {
             <div className="kpi"><div className="k">Time</div><div className="v">{Math.round(finished.durationSec / 60)} min</div></div>
           </div>
           <div className="row" style={{ justifyContent: 'center', gap: 10, marginTop: 28, flexWrap: 'wrap' }}>
-            <button className="btn lime" onClick={() => go({ name: 'app', tab: 'today' })}>Back to today</button>
+            <button className="btn blue" onClick={() => go({ name: 'app', tab: 'today' })}>Back to today</button>
             <button className="btn ghost" onClick={() => { setFinished(null); go({ name: 'app', tab: 'progress' }) }}>See progress</button>
           </div>
         </div>
@@ -251,23 +251,23 @@ export function Train() {
       </div>
 
       <div className="workout-hero">
-        <div className="eyebrow" style={{ color: 'rgba(243,240,231,0.55)' }}>{day.focus}</div>
-        <div className="row between" style={{ alignItems: 'flex-end', gap: 16, marginTop: 10 }}>
+        <div className="eyebrow" style={{ color: 'rgba(255,255,255,0.55)' }}>{day.focus}</div>
+        <div className="row between" style={{ alignItems: 'flex-end', gap: 16, marginTop: 10, flexWrap: 'wrap' }}>
           <div style={{ position: 'relative', zIndex: 1 }}>
             <h2>{day.name}</h2>
             <div className="meta">{logs.length} movements · {totalSets} sets · {hasProgress ? `${duration} min elapsed` : 'not started'}</div>
           </div>
-          <button className="btn lime" onClick={finish} style={{ position: 'relative', zIndex: 1 }}>
+          <button className="btn blue" onClick={finish} style={{ position: 'relative', zIndex: 1 }}>
             <Icon name="check" size={16} /> Finish session
           </button>
         </div>
         <div style={{ marginTop: 18, position: 'relative', zIndex: 1 }}>
-          <div className="row between tiny" style={{ color: 'rgba(243,240,231,0.6)', marginBottom: 6 }}>
+          <div className="row between tiny" style={{ color: 'rgba(255,255,255,0.6)', marginBottom: 6 }}>
             <span>{doneSets} of {totalSets} sets complete</span>
             <span>{Math.round((doneSets / Math.max(1, totalSets)) * 100)}%</span>
           </div>
-          <div className="meter" style={{ background: 'rgba(243,240,231,0.16)' }}>
-            <i style={{ width: `${(doneSets / Math.max(1, totalSets)) * 100}%`, background: 'var(--lime)' }} />
+          <div className="meter" style={{ background: 'rgba(255,255,255,0.16)' }}>
+            <i style={{ width: `${(doneSets / Math.max(1, totalSets)) * 100}%`, background: 'var(--blue)' }} />
           </div>
         </div>
       </div>
@@ -345,7 +345,7 @@ export function Train() {
 
       <div className="row between" style={{ padding: '4px 0 8px' }}>
         <span className="tiny dim">Session data stays on this device.</span>
-        <button className="btn lime" onClick={finish}>Finish session <Icon name="right" size={15} /></button>
+        <button className="btn blue" onClick={finish}>Finish session <Icon name="right" size={15} /></button>
       </div>
 
       {restEnd != null && (
@@ -354,8 +354,8 @@ export function Train() {
             <div className="lbl">Rest</div>
             <div className="time">{Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}</div>
           </div>
-          <button className="btn sm ghost" style={{ color: 'var(--paper)', borderColor: 'rgba(243,240,231,0.3)' }} onClick={() => setRestEnd(restEnd + 30000)}>+30s</button>
-          <button className="btn sm lime" onClick={() => setRestEnd(null)}>Skip</button>
+          <button className="btn sm ghost" style={{ color: 'var(--paper)', borderColor: 'rgba(255,255,255,0.3)' }} onClick={() => setRestEnd(restEnd + 30000)}>+30s</button>
+          <button className="btn sm blue" onClick={() => setRestEnd(null)}>Skip</button>
         </div>
       )}
 

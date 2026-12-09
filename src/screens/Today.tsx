@@ -46,19 +46,19 @@ export function Today() {
       <div className="workout-hero">
         <div className="row between" style={{ alignItems: 'flex-start', gap: 20 }}>
           <div style={{ position: 'relative', zIndex: 1 }}>
-            <div className="eyebrow" style={{ color: 'rgba(243,240,231,0.55)' }}>Next session · day {nextIdx + 1} of {plan.days.length}</div>
+            <div className="eyebrow" style={{ color: 'rgba(255,255,255,0.55)' }}>Next session · day {nextIdx + 1} of {plan.days.length}</div>
             <h2 style={{ marginTop: 12 }}>{next.name}</h2>
             <div className="meta">{next.focus} · {next.exercises.length} movements · ~{35 + next.exercises.length * 3} min</div>
             <div className="row" style={{ marginTop: 20, gap: 9, flexWrap: 'wrap' }}>
-              <button className="btn lime" onClick={startWorkout}>Start workout <Icon name="right" size={15} /></button>
-              <button className="btn ghost" style={{ color: 'var(--paper)', borderColor: 'rgba(243,240,231,0.3)' }} onClick={() => go({ name: 'app', tab: 'train' })}>
+              <button className="btn blue" onClick={startWorkout}>Start workout <Icon name="right" size={15} /></button>
+              <button className="btn ghost" style={{ color: 'var(--paper)', borderColor: 'rgba(255,255,255,0.3)' }} onClick={() => go({ name: 'app', tab: 'train' })}>
                 See the week
               </button>
             </div>
           </div>
           <div style={{ position: 'relative', zIndex: 1, textAlign: 'right' }}>
             <div style={{ fontFamily: 'var(--display)', fontSize: 54, lineHeight: 1 }}>{sessionsThisWeek}<span style={{ fontSize: 20, opacity: 0.45 }}>/{plan.days.length}</span></div>
-            <div className="tiny" style={{ color: 'rgba(243,240,231,0.55)', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 700 }}>this week</div>
+            <div className="tiny" style={{ color: 'rgba(255,255,255,0.55)', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 700 }}>this week</div>
           </div>
         </div>
       </div>
@@ -96,14 +96,14 @@ export function Today() {
             <button className="btn sm ghost" onClick={() => go({ name: 'app', tab: 'fuel' })}>Log food</button>
           </div>
           <div className="row" style={{ gap: 22, alignItems: 'center' }}>
-            <Ring value={nutrition.kcal} max={plan.calories} size={120} stroke={9} color="var(--lime-deep)">
+            <Ring value={nutrition.kcal} max={plan.calories} size={120} stroke={9} color="var(--blue-deep)">
               <b>{Math.max(0, plan.calories - nutrition.kcal)}</b>
               <span>kcal left</span>
             </Ring>
             <div className="macro-bars">
-              <MacroBar label="Protein" value={nutrition.protein} max={plan.protein} />
-              <MacroBar label="Carbs" value={nutrition.carbs} max={plan.carbs} color="var(--forest)" />
-              <MacroBar label="Fat" value={nutrition.fat} max={plan.fat} color="var(--clay)" />
+              <MacroBar label="Protein" value={nutrition.protein} max={plan.protein} color="var(--blue)" />
+              <MacroBar label="Carbs" value={nutrition.carbs} max={plan.carbs} color="var(--navy)" />
+              <MacroBar label="Fat" value={nutrition.fat} max={plan.fat} color="var(--periwinkle)" />
             </div>
           </div>
           <div className="hint" style={{ marginTop: 14 }}>
@@ -138,7 +138,7 @@ export function Today() {
               <div style={{ fontWeight: 600 }}>{sessionsThisWeek} of {plan.days.length} sessions</div>
             </div>
             <div style={{ flex: 1, maxWidth: 130 }}>
-              <div className="meter lime"><i style={{ width: `${Math.min(100, (sessionsThisWeek / plan.days.length) * 100)}%` }} /></div>
+              <div className="meter blue"><i style={{ width: `${Math.min(100, (sessionsThisWeek / plan.days.length) * 100)}%` }} /></div>
             </div>
           </div>
         </div>
@@ -147,7 +147,7 @@ export function Today() {
       <div className="card pad" style={{ background: 'var(--paper-2)' }}>
         <div className="row between wrap" style={{ gap: 16 }}>
           <div className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
-            <span style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--ink)', color: 'var(--lime)', display: 'grid', placeItems: 'center', flex: 'none' }}>
+            <span style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--ink)', color: 'var(--blue)', display: 'grid', placeItems: 'center', flex: 'none' }}>
               <Icon name="coach" size={19} />
             </span>
             <div>

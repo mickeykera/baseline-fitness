@@ -94,7 +94,7 @@ export function Onboarding() {
       plan: generated,
       weights: s.weights.length ? s.weights : [{ date: new Date().toISOString().slice(0, 10), kg: p.weightKg }],
     }))
-    toast('Plan ready. Let’s train.', 'lime')
+    toast('Plan ready. Let’s train.', 'blue')
     go({ name: 'app', tab: 'today' })
   }
 
@@ -225,9 +225,9 @@ export function Onboarding() {
 
               <div className="grid three keep" style={{ marginTop: 22 }}>
                 <div className="stat" style={{ background: 'var(--ink)', color: 'var(--paper)', borderColor: 'var(--ink)' }}>
-                  <div className="k" style={{ color: 'rgba(243,240,231,0.5)' }}>Calories</div>
-                  <div className="v">{plan.calories.toLocaleString()}<small style={{ color: 'rgba(243,240,231,0.5)' }}> kcal</small></div>
-                  <div className="d" style={{ color: 'rgba(243,240,231,0.5)' }}>TDEE ≈ {plan.tdee.toLocaleString()}</div>
+                  <div className="k" style={{ color: 'rgba(255,255,255,0.5)' }}>Calories</div>
+                  <div className="v">{plan.calories.toLocaleString()}<small style={{ color: 'rgba(255,255,255,0.5)' }}> kcal</small></div>
+                  <div className="d" style={{ color: 'rgba(255,255,255,0.5)' }}>TDEE ≈ {plan.tdee.toLocaleString()}</div>
                 </div>
                 <div className="stat">
                   <div className="k">Protein</div>
@@ -275,7 +275,7 @@ export function Onboarding() {
             )}
             {step < 3 ? (
               <>
-                <button className="btn lime" onClick={next} disabled={!valid}>
+                <button className="btn blue" onClick={next} disabled={!valid}>
                   {step === 2 ? 'Generate my plan' : 'Continue'} <Icon name="right" size={15} />
                 </button>
                 <span className="spacer" />
@@ -283,7 +283,7 @@ export function Onboarding() {
               </>
             ) : (
               <>
-                <button className="btn lime" onClick={finish}>Open Baseline <Icon name="right" size={15} /></button>
+                <button className="btn blue" onClick={finish}>Open Baseline <Icon name="right" size={15} /></button>
                 <button className="btn ghost" onClick={() => setStep(0)}>Adjust answers</button>
               </>
             )}

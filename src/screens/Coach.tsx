@@ -89,7 +89,7 @@ export function Coach() {
           <div className="sub">Grounded in your numbers — not a generic chatbot.</div>
         </div>
         <div className="row" style={{ gap: 8 }}>
-          <span className={`badge ${state.ai.provider === 'offline' ? 'line' : 'lime'}`}>
+          <span className={`badge ${state.ai.provider === 'offline' ? 'line' : 'blue'}`}>
             <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor' }} />
             {state.ai.provider === 'offline' ? 'On-device' : meta.name}
           </span>
@@ -100,7 +100,7 @@ export function Coach() {
 
       <div className="chat">
         <div className="chat-head">
-          <span style={{ width: 30, height: 30, borderRadius: 9, background: 'var(--ink)', color: 'var(--lime)', display: 'grid', placeItems: 'center' }}>
+          <span style={{ width: 30, height: 30, borderRadius: 9, background: 'var(--ink)', color: 'var(--blue)', display: 'grid', placeItems: 'center' }}>
             <Icon name="coach" size={16} />
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -158,7 +158,7 @@ export function Coach() {
             }}
             aria-label="Message your coach"
           />
-          <button className="btn lime" onClick={() => send(input)} disabled={!input.trim() || thinking} aria-label="Send">
+          <button className="btn blue" onClick={() => send(input)} disabled={!input.trim() || thinking} aria-label="Send">
             <Icon name="send" size={16} />
           </button>
         </div>

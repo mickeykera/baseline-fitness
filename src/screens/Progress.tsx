@@ -33,8 +33,8 @@ function WeightChart({ entries, units }: { entries: { date: string; kg: number }
     <svg className="chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Bodyweight trend">
       <defs>
         <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#17392a" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="#17392a" stopOpacity="0" />
+          <stop offset="0%" stopColor="#0b63ff" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#0b63ff" stopOpacity="0" />
         </linearGradient>
       </defs>
       {ticks.map((t, i) => (
@@ -90,7 +90,7 @@ export function Progress() {
       ...s,
       weights: [...s.weights.filter((w) => w.date !== todayISO()), { date: todayISO(), kg }],
     }))
-    toast('Weigh-in saved', 'lime')
+    toast('Weigh-in saved', 'blue')
   }
 
   return (
@@ -149,7 +149,7 @@ export function Progress() {
                   <div style={{
                     width: '100%', borderRadius: 5,
                     height: w.count ? `${Math.max(8, (w.count / maxWeek) * 100)}%` : 0,
-                    background: i === 7 ? 'var(--lime-deep)' : 'var(--ink)',
+                    background: i === 7 ? 'var(--blue-deep)' : 'var(--ink)',
                     transition: 'height 0.4s cubic-bezier(0.2,0.8,0.2,1)',
                   }} />
                 </div>

@@ -3,6 +3,17 @@
 Baseline has no backend. That is the whole trick: there is no server to host and no AI bill
 to pay. The coach can run in one of four places.
 
+| Platform | Built-in coach | Free key (Gemini/Groq/OpenRouter) | Ollama |
+| --- | --- | --- | --- |
+| Web / PWA | ✅ offline | ✅ | ✅ on the same computer |
+| Android APK | ✅ offline | ✅ | ❌ localhost is the phone |
+| iOS / iPad | ✅ offline | ✅ | ❌ localhost is the phone |
+| Windows / macOS / Linux | ✅ offline | ✅ | ✅ |
+
+Cloud requests go from the device straight to the provider. Gemini reflects the app origin and
+Groq/OpenRouter allow any origin, so the same key works in every build. No proxy or native
+bridge is involved.
+
 ## 1. Built-in coach — $0, forever, offline
 
 The default. It is a rules engine that reads:
@@ -36,8 +47,9 @@ Steps:
 3. Paste the key, keep or edit the suggested model.
 4. **Save coach settings → Test connection**.
 
-If the provider blocks the request (a CORS error), use another provider first. The desktop
-build has no browser CORS restrictions. The built-in coach always remains available.
+If the provider blocks the request, first check your network/VPN. Gemini, Groq and OpenRouter
+all accept requests from the app's origins (web, Android, iOS, desktop), so no proxy is needed.
+The built-in coach always remains available.
 
 ## 3. Ollama — $0, private, local
 
@@ -98,7 +110,7 @@ They are not required to use this:
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| `Failed to fetch` | CORS or offline | Try Groq/OpenRouter, or the desktop build |
+| `Failed to fetch` | Network, VPN or firewall | Try another network/provider; the built-in coach still works |
 | `401/403` | Bad or missing key | Regenerate the key, paste again |
 | `429` | Free-tier limit | Wait, or switch model/provider |
 | Ollama unreachable | Not running, or CORS | Start Ollama; set `OLLAMA_ORIGINS=*` |

@@ -57,10 +57,10 @@ export function Logo({ compact = false }: { compact?: boolean }) {
 
 /* ------------------------------------------------------------------ toast */
 
-type ToastItem = { id: number; msg: string; tone: 'ink' | 'lime' }
+type ToastItem = { id: number; msg: string; tone: 'ink' | 'blue' }
 let toastListener: ((t: ToastItem) => void) | null = null
 let toastId = 0
-export function toast(msg: string, tone: 'ink' | 'lime' = 'ink') {
+export function toast(msg: string, tone: 'ink' | 'blue' = 'ink') {
   toastListener?.({ id: ++toastId, msg, tone })
 }
 
@@ -76,7 +76,7 @@ export function Toaster() {
   return (
     <div className="toast-wrap" aria-live="polite">
       {items.map((t) => (
-        <div key={t.id} className={`toast ${t.tone === 'lime' ? 'lime' : ''}`}>
+        <div key={t.id} className={`toast ${t.tone === 'blue' ? 'blue' : ''}`}>
           <Icon name="check" size={15} /> {t.msg}
         </div>
       ))}
@@ -86,7 +86,7 @@ export function Toaster() {
 
 /* ------------------------------------------------------------------ ring */
 
-export function Ring({ value, max, size = 132, stroke = 9, color = 'var(--forest)', track = 'var(--paper-2)', children }: {
+export function Ring({ value, max, size = 132, stroke = 9, color = 'var(--navy)', track = 'var(--paper-2)', children }: {
   value: number; max: number; size?: number; stroke?: number; color?: string; track?: string; children?: ReactNode
 }) {
   const r = (size - stroke) / 2
@@ -105,7 +105,7 @@ export function Ring({ value, max, size = 132, stroke = 9, color = 'var(--forest
   )
 }
 
-export function MacroBar({ label, value, max, unit = 'g', color = 'var(--forest)' }: {
+export function MacroBar({ label, value, max, unit = 'g', color = 'var(--navy)' }: {
   label: string; value: number; max: number; unit?: string; color?: string
 }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0

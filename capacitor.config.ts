@@ -4,14 +4,14 @@ const config: CapacitorConfig = {
   appId: 'app.baseline.fitness',
   appName: 'Baseline',
   webDir: 'dist',
-  backgroundColor: '#f3f0e7',
+  backgroundColor: '#ffffff',
   android: {
     allowMixedContent: false,
     captureInput: true,
   },
   ios: {
     contentInset: 'always',
-    backgroundColor: '#f3f0e7',
+    backgroundColor: '#ffffff',
   },
 }
 

@@ -11,7 +11,7 @@ export interface Ctx {
   update: (u: Updater) => void
   route: Route
   go: (r: Route) => void
-  toast: (msg: string, tone?: 'ink' | 'lime') => void
+  toast: (msg: string, tone?: 'ink' | 'blue') => void
 }
 
 export const AppCtx = createContext<Ctx | null>(null)

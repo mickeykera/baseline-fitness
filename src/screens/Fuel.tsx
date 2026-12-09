@@ -55,7 +55,7 @@ export function Fuel() {
     }))
     setForm({ name: '', kcal: '', protein: '', carbs: '', fat: '' })
     setOpen(false)
-    toast('Food logged', 'lime')
+    toast('Food logged', 'blue')
   }
 
   function quickAdd(p: typeof PRESETS[number]) {
@@ -63,7 +63,7 @@ export function Fuel() {
       ...s,
       foods: [...s.foods, { id: `${Date.now()}`, date, ...p }],
     }))
-    toast(`${p.name} added`, 'lime')
+    toast(`${p.name} added`, 'blue')
   }
 
   return (
@@ -74,7 +74,7 @@ export function Fuel() {
           <h1>Eat for the goal.</h1>
           <div className="sub">Targets from your bodyweight and goal. Log roughly, adjust weekly.</div>
         </div>
-        <button className="btn lime" onClick={() => setOpen(true)}><Icon name="plus" size={15} /> Log food</button>
+        <button className="btn blue" onClick={() => setOpen(true)}><Icon name="plus" size={15} /> Log food</button>
       </div>
 
       <div className="row between">
@@ -88,14 +88,14 @@ export function Fuel() {
 
       <div className="card pad">
         <div className="row" style={{ gap: 28, flexWrap: 'wrap' }}>
-          <Ring value={nutrition.kcal} max={plan.calories} size={150} stroke={11} color="var(--lime-deep)">
+          <Ring value={nutrition.kcal} max={plan.calories} size={150} stroke={11} color="var(--blue-deep)">
             <b>{Math.max(0, Math.round(remainingKcal))}</b>
             <span>kcal remaining</span>
           </Ring>
           <div className="macro-bars" style={{ minWidth: 220 }}>
-            <MacroBar label="Protein" value={nutrition.protein} max={plan.protein} />
-            <MacroBar label="Carbs" value={nutrition.carbs} max={plan.carbs} color="var(--forest)" />
-            <MacroBar label="Fat" value={nutrition.fat} max={plan.fat} color="var(--clay)" />
+            <MacroBar label="Protein" value={nutrition.protein} max={plan.protein} color="var(--blue)" />
+            <MacroBar label="Carbs" value={nutrition.carbs} max={plan.carbs} color="var(--navy)" />
+            <MacroBar label="Fat" value={nutrition.fat} max={plan.fat} color="var(--periwinkle)" />
             <div className="row between tiny dim" style={{ paddingTop: 2 }}>
               <span>{Math.round(nutrition.kcal)} eaten</span>
               <span>{plan.calories} target</span>
@@ -211,7 +211,7 @@ export function Fuel() {
             </div>
             <div className="row" style={{ gap: 10 }}>
               <button className="btn ghost" onClick={() => setOpen(false)}>Cancel</button>
-              <button className="btn lime" style={{ flex: 1 }} onClick={saveFood}>Add to {date === todayISO() ? 'today' : formatDate(date)}</button>
+              <button className="btn blue" style={{ flex: 1 }} onClick={saveFood}>Add to {date === todayISO() ? 'today' : formatDate(date)}</button>
             </div>
             <p className="disclaimer">Estimates are fine. Consistency in logging beats precision in any single meal.</p>
           </div>

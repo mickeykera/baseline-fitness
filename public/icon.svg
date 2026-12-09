@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Baseline">
-  <rect width="512" height="512" rx="116" fill="#12140e"/>
-  <g fill="#c9f24d">
+  <rect width="512" height="512" rx="116" fill="#081a38"/>
+  <g fill="#0b63ff">
     <rect x="108" y="302" width="62" height="106" rx="18"/>
     <rect x="225" y="226" width="62" height="182" rx="18"/>
     <rect x="342" y="136" width="62" height="272" rx="18"/>
   </g>
-  <path d="M96 424h320" stroke="#f3f0e7" stroke-width="14" stroke-linecap="round" opacity=".92"/>
-  <circle cx="373" cy="108" r="19" fill="#f3f0e7"/>
+  <path d="M96 424h320" stroke="#ffffff" stroke-width="14" stroke-linecap="round" opacity=".92"/>
+  <circle cx="373" cy="108" r="19" fill="#ffffff"/>
 </svg>

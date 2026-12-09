@@ -62,9 +62,18 @@ A longer walkthrough, including failure modes, lives in [`docs/AI-FREE.md`](docs
 **from your device straight to the provider**. There is no Baseline server in the middle to pay
 for, and no shared key to protect. Your key is stored in local storage on your device.
 
-> If you later want to ship your *own* shared key without exposing it, a Cloudflare Worker
-> (free tier: 100,000 requests/day) can act as a tiny proxy. That is optional and not required
-> for personal use.
+Gemini, Groq and OpenRouter all allow browser-origin requests, so the same key works in every
+build — web, Android, iOS and desktop. There is no native bridge, proxy or per-platform key.
+
+| Platform | Built-in coach | Free key | Ollama |
+| --- | --- | --- | --- |
+| Web / PWA | ✅ offline | ✅ | ✅ on the same computer |
+| Android APK | ✅ offline | ✅ | ❌ localhost is the phone |
+| iOS / iPad | ✅ offline | ✅ | ❌ localhost is the phone |
+| Windows / macOS / Linux | ✅ offline | ✅ | ✅ |
+
+The usual failure is a corporate VPN or firewall blocking the provider, not CORS. If a request
+fails, switch network or provider; the built-in coach always remains available.
 
 ### Adding a free key
 
@@ -72,8 +81,10 @@ for, and no shared key to protect. Your key is stored in local storage on your d
 2. Pick Gemini, Groq or OpenRouter.
 3. Follow the built-in steps to create a key, paste it, press **Save**, then **Test connection**.
 
-Some providers block browser-origin requests. If that happens, use Groq/OpenRouter or the
-desktop build (no browser CORS). The built-in coach always remains available as a fallback.
+Some providers block browser-origin requests. All three cloud providers used here
+(Gemini, Groq, OpenRouter) allow them, so the same key works in every build. If a key works on
+the provider's site but not here, check your network/VPN or try another provider. The built-in
+coach always remains available as a fallback.
 
 ### Local model (Ollama)
 
@@ -198,7 +209,7 @@ src/
     Progress.tsx       weight chart, adherence, session history
     Coach.tsx          chat UI + provider status
     Settings.tsx       profile, free-AI setup, data, install guide
-  styles.css           design system (bone / ink / acid lime / forest)
+  styles.css           design system (white / navy / electric blue)
 public/
   manifest.webmanifest, sw.js, icons
 android/               Capacitor Android project

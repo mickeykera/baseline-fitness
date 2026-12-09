@@ -93,12 +93,12 @@ export function Settings() {
         ? [...s.weights.filter((w) => w.date !== todayISO()), { date: todayISO(), kg: next.weightKg }]
         : s.weights,
     }))
-    toast('Plan recalculated', 'lime')
+    toast('Plan recalculated', 'blue')
   }
 
   function saveAi() {
     update((s) => ({ ...s, ai }))
-    toast('Coach settings saved', 'lime')
+    toast('Coach settings saved', 'blue')
   }
 
   async function runTest() {
@@ -122,7 +122,7 @@ export function Settings() {
     a.download = `baseline-backup-${todayISO()}.json`
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-    toast('Backup downloaded', 'lime')
+    toast('Backup downloaded', 'blue')
   }
 
   function doImport(file: File) {
@@ -131,7 +131,7 @@ export function Settings() {
       try {
         const next = importState(String(reader.result))
         update(next)
-        toast('Backup restored', 'lime')
+        toast('Backup restored', 'blue')
       } catch (e) {
         toast(e instanceof Error ? e.message : 'Import failed')
       }
@@ -225,7 +225,7 @@ export function Settings() {
             <div className="eyebrow no-rule">AI coach</div>
             <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400 }}>Pick where the thinking happens</h3>
           </div>
-          <span className="badge lime">No server bill</span>
+          <span className="badge blue">No server bill</span>
         </div>
         <p className="small dim" style={{ marginTop: 6, maxWidth: '72ch' }}>
           There is no Baseline backend. The coach either runs on-device, calls a free-tier provider directly with your key,
@@ -287,15 +287,20 @@ export function Settings() {
               <button className="btn ghost sm" onClick={runTest} disabled={testState === 'testing'}>
                 {testState === 'testing' ? 'Testing…' : 'Test connection'}
               </button>
-              {testState === 'ok' && <span className="badge lime"><Icon name="check" size={11} /> {testMsg}</span>}
-              {testState === 'error' && <span className="badge" style={{ background: '#fbeae3', color: 'var(--danger)', textTransform: 'none', letterSpacing: 0, lineHeight: 1.4 }}>{testMsg.slice(0, 120)}</span>}
+              {testState === 'ok' && <span className="badge blue"><Icon name="check" size={11} /> {testMsg}</span>}
+              {testState === 'error' && <span className="badge" style={{ background: '#fff1f0', color: 'var(--danger)', textTransform: 'none', letterSpacing: 0, lineHeight: 1.4 }}>{testMsg.slice(0, 120)}</span>}
             </div>
             {testState === 'error' && <p className="tiny" style={{ color: 'var(--danger)', marginTop: 8, lineHeight: 1.5 }}>{testMsg}</p>}
             <p className="tiny dim" style={{ marginTop: 10, lineHeight: 1.55 }}>
-              Some providers block requests made directly from a browser. If a key works on their site but not here, try Groq or
-              OpenRouter, or run the app as the desktop build (no browser CORS). You can also put a Cloudflare Worker (free tier)
-              in front later — it is optional, not required.
+              Requests go straight from this device to the provider. Gemini, Groq and OpenRouter all accept browser
+              origins, so the same key works in the web, Android, iOS and desktop builds — no proxy or server.
+              If a request fails, check your connection or network/VPN before changing the key.
             </p>
+            {ai.provider === 'ollama' && (
+              <p className="tiny dim" style={{ marginTop: 6, lineHeight: 1.55 }}>
+                Ollama must run on the same computer as the app. On a phone, use the built-in coach or a free cloud key.
+              </p>
+            )}
           </div>
         )}
         {ai.provider === 'offline' && (
@@ -305,7 +310,7 @@ export function Settings() {
           </div>
         )}
         {ai.provider !== state.ai.provider && (
-          <p className="tiny" style={{ color: 'var(--clay)', marginTop: 10 }}>Unsaved changes — press “Save coach settings”.</p>
+          <p className="tiny" style={{ color: 'var(--danger)', marginTop: 10 }}>Unsaved changes — press “Save coach settings”.</p>
         )}
       </div>
 

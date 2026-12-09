@@ -600,7 +600,7 @@ export async function askCoach(
       throw new Error(
         ai.provider === 'ollama'
           ? 'Could not reach Ollama on localhost:11434. Start it, then relaunch with OLLAMA_ORIGINS=* so the app is allowed to connect.'
-          : 'The request was blocked or the network is down. If you are using the installed app on iOS, try the web version or a different provider — some providers block browser-origin requests.',
+          : 'Could not reach the provider. Check your internet connection or network/VPN, then try again or switch provider.',
       )
     }
     throw new Error(msg)
@@ -657,7 +657,13 @@ export async function testCoach(ai: AISettings): Promise<string> {
           },
       ),
     },
-  )
+  ).catch(() => {
+    throw new Error(
+      ai.provider === 'ollama'
+        ? 'Could not reach Ollama on localhost:11434. Start it, then relaunch with OLLAMA_ORIGINS=* so the app can connect.'
+        : 'Could not reach the provider. Check your internet connection or network/VPN, then try again.',
+    )
+  })
   if (!res.ok) throw new Error(await apiError(res))
   return 'Connected. Your key works.'
 }

@@ -20,7 +20,7 @@ export function Landing() {
           <button className="btn sm ghost" onClick={() => go(state.onboarded ? { name: 'app', tab: 'today' } : { name: 'onboarding' })}>
             {state.onboarded ? 'Open app' : 'Try the builder'}
           </button>
-          <button className="btn sm lime" onClick={start}>
+          <button className="btn sm blue" onClick={start}>
             Start free <Icon name="right" size={15} />
           </button>
         </div>
@@ -41,7 +41,7 @@ export function Landing() {
               fundamentals that survive meta-analyses — not the trend of the month.
             </p>
             <div className="cta-row">
-              <button className="btn lime" onClick={start}>
+              <button className="btn blue" onClick={start}>
                 Build my plan <Icon name="right" size={16} />
               </button>
               <a className="btn ghost" href="#method">See the method</a>
@@ -53,16 +53,16 @@ export function Landing() {
 
           <div className="hero-side">
             <div className="protocol">
-              <div className="ph"><span>Protocol preview</span><span className="badge lime">Live</span></div>
+              <div className="ph"><span>Protocol preview</span><span className="badge blue">Live</span></div>
               <div className="big">4 <small>sessions / week</small></div>
               <div style={{ marginTop: 14 }}>
                 <div className="prow"><span>Daily energy</span><b>2,240 kcal</b></div>
                 <div className="prow"><span>Protein target</span><b>160 g · 2.0 g/kg</b></div>
                 <div className="prow"><span>Split</span><b>Upper / Lower ×2</b></div>
-                <div className="prow"><span>Progression</span><b className="plime">Double progression</b></div>
+                <div className="prow"><span>Progression</span><b className="pblue">Double progression</b></div>
                 <div className="prow"><span>Next session</span><b>Lower A · 42 min</b></div>
               </div>
-              <div style={{ marginTop: 14, fontSize: 10, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(243,240,231,0.4)', fontWeight: 700 }}>
+              <div style={{ marginTop: 14, fontSize: 10, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.4)', fontWeight: 700 }}>
                 Generated in under two minutes
               </div>
             </div>
@@ -175,7 +175,7 @@ export function Landing() {
       <section className="section" id="coach" style={{ paddingTop: 0 }}>
         <div className="wrap">
           <div className="ai-panel">
-            <div className="eyebrow" style={{ color: 'rgba(243,240,231,0.55)' }}>The hosting problem, solved</div>
+            <div className="eyebrow" style={{ color: 'rgba(255,255,255,0.55)' }}>The hosting problem, solved</div>
             <h2 style={{ marginTop: 14 }}>The coach runs where the AI is free.</h2>
             <p>
               There is no server bill because there is no server. Baseline runs the coach in
@@ -184,15 +184,15 @@ export function Landing() {
             </p>
             <div className="ai-grid">
               <div className="ai-opt">
-                <div className="t">Built-in <span className="badge lime">Default</span></div>
+                <div className="t">Built-in <span className="badge blue">Default</span></div>
                 <div className="d">Instant, offline answers using your calories, macros and logs. Zero setup.</div>
               </div>
               <div className="ai-opt">
-                <div className="t">Free API key <span className="badge line" style={{ color: 'rgba(243,240,231,0.6)', borderColor: 'rgba(243,240,231,0.25)' }}>0$/mo</span></div>
+                <div className="t">Free API key <span className="badge line" style={{ color: 'rgba(255,255,255,0.6)', borderColor: 'rgba(255,255,255,0.25)' }}>0$/mo</span></div>
                 <div className="d">Gemini, Groq or OpenRouter free tiers. The request goes from your device straight to them.</div>
               </div>
               <div className="ai-opt">
-                <div className="t">Local model <span className="badge line" style={{ color: 'rgba(243,240,231,0.6)', borderColor: 'rgba(243,240,231,0.25)' }}>Private</span></div>
+                <div className="t">Local model <span className="badge line" style={{ color: 'rgba(255,255,255,0.6)', borderColor: 'rgba(255,255,255,0.25)' }}>Private</span></div>
                 <div className="d">Ollama on your own machine. Nothing leaves the computer, even the question.</div>
               </div>
             </div>
@@ -262,7 +262,7 @@ export function Landing() {
           <h2 style={{ marginTop: 16 }}>The best program is<br />the one you repeat.</h2>
           <p>Two minutes. No account. Keep the data.</p>
           <div className="cta-row">
-            <button className="btn lime" onClick={start}>Build my plan <Icon name="right" size={16} /></button>
+            <button className="btn blue" onClick={start}>Build my plan <Icon name="right" size={16} /></button>
             <button className="btn ghost" onClick={() => go({ name: 'onboarding' })}>Just explore</button>
           </div>
           <p className="disclaimer" style={{ marginTop: 26, maxWidth: 520, marginInline: 'auto' }}>

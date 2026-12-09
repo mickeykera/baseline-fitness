@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#12140E</color>
-    <color name="colorPrimaryDark">#F3F0E7</color>
-    <color name="colorAccent">#C9F24D</color>
-    <color name="baselinePaper">#F3F0E7</color>
-    <color name="baselineInk">#12140E</color>
+    <color name="colorPrimary">#081A38</color>
+    <color name="colorPrimaryDark">#FFFFFF</color>
+    <color name="colorAccent">#0B63FF</color>
+    <color name="baselinePaper">#FFFFFF</color>
+    <color name="baselineInk">#081A38</color>
 </resources>
