@@ -1,5 +1,8 @@
 # Baseline
 
+**Live app:** <https://mickeykera.github.io/baseline-fitness/>
+**Downloads:** <https://github.com/mickeykera/baseline-fitness/releases/tag/v1.0.0>
+
 An original, evidence-based fitness app — web, Android, iOS and desktop — with a coach that
 runs **on your device** or on a **free AI key you own**, so there is no server bill.
 
@@ -53,12 +56,14 @@ npm run dev        # http://localhost:5173
 npm run build      # static build in dist/
 ```
 
-Host `dist/` on any static host. For zero cost:
+Host `dist/` on any static host. This repository deploys to GitHub Pages automatically on
+every push to `main` (see the `deploy` job in the workflow), so the live site always matches
+the latest source. Other zero-cost options:
 
 | Host | Free tier | Notes |
 | --- | --- | --- |
-| Cloudflare Pages | Unlimited requests, 500 builds/mo | Best fit; drag-and-drop `dist/` |
-| GitHub Pages | 1 GB, 100 GB/mo | Works with the relative `base: './'` |
+| GitHub Pages | Free for public repos | Already configured; push to `main` to deploy |
+| Cloudflare Pages | Unlimited requests, 500 builds/mo | Best fit for a custom domain; drag-and-drop `dist/` |
 | Netlify / Vercel | Generous hobby tier | Fine, no server needed |
 
 The build is a PWA: open it in Chrome/Edge/Safari and “Install app” / “Add to Home Screen”.
