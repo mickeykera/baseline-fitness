@@ -28,7 +28,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "category": "HealthAndFitness",
+    "category": "Sports",
     "shortDescription": "Evidence-based training and nutrition",
     "longDescription": "Personalized training, nutrition targets, progress tracking and a coach that runs on-device or on a free API key.",
     "icon": [
