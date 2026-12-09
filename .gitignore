@@ -27,8 +27,4 @@ src-tauri/target/
 src-tauri/gen/
 
 # Build outputs
-release/*.apk
-release/*.ipa
-release/*.exe
-release/*.dmg
-release/*.AppImage
+release/

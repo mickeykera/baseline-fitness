@@ -24,6 +24,27 @@ runs **on your device** or on a **free AI key you own**, so there is no server b
   OpenRouter / local Ollama support.
 - **Local-first** — no account, no backend, no analytics. Export/import JSON any time.
 
+## Download the builds
+
+Every file below is produced by the GitHub Actions workflow in this repository.
+
+| Platform | File | Notes |
+| --- | --- | --- |
+| Web / PWA | `baseline-web.zip` | Unzip and host the folder, or run locally. Installable from Chrome/Edge/Safari. |
+| Android | `baseline-1.0.apk` | Signed release, Android 7.0+. Enable “install unknown apps”, then tap the file. |
+| Android (debug) | `baseline-1.0-debug.apk` | Same app with developer logging. |
+| iOS / iPadOS | `baseline-1.0-ios-unsigned.ipa` | Unsigned. Re-sign with AltStore/Sideloadly and a free Apple ID (7-day limit). |
+| Windows x64 | `baseline-1.0.0-windows-x64-setup.exe` | NSIS installer. Also available as `.msi`. |
+| macOS | `baseline-1.0.0-macos-universal.dmg` | Universal build for Apple silicon and Intel. |
+| Linux x64 | `baseline-1.0.0-linux-amd64.AppImage` | Portable; `chmod +x` and run. Also `.deb` and `.rpm`. |
+
+Windows and macOS builds are not code-signed, so the OS shows a warning on first launch
+(SmartScreen: “More info → Run anyway”; macOS: right-click → Open). The web build and the
+Android APK need no such workaround. iOS signing needs a paid Apple Developer account for
+TestFlight/App Store, or the free 7-day sideload route above.
+
+A `SHA256SUMS.txt` in `release/` lets you verify each download.
+
 ## Run the web app
 
 ```bash
@@ -169,8 +190,8 @@ npx tauri build
 Outputs (on the OS you build on):
 
 - Windows: `.exe` (NSIS) and `.msi`
-- macOS: `.dmg` and `.app`
-- Linux: `.AppImage` and `.deb`
+- macOS: `.dmg` and `.app` (CI builds a universal binary)
+- Linux: `.AppImage`, `.deb` and `.rpm`
 
 Cross-compiling desktop bundles is not supported by Tauri; use the CI matrix or build on the
 target OS. Unsigned Windows/macOS apps show an OS warning — code-signing certificates are
@@ -181,13 +202,25 @@ optional and cost money. macOS notarization requires the $99 Apple Developer acc
 `.github/workflows/build.yml` builds **all** of it on GitHub Actions:
 
 - Web/PWA artifact
-- Android debug + release-unsigned APK
-- Windows `.exe`/`.msi`, macOS `.dmg`, Linux `.AppImage`/`.deb`
+- Android debug APK + **signed release APK** (signing key restored from repository secrets)
+- Windows `.exe`/`.msi`, universal macOS `.dmg`/`.app`, Linux `.AppImage`/`.deb`/`.rpm`
 - iOS unsigned `.ipa`
 
 Push to GitHub and open **Actions → build → Run workflow**. Public repositories get free
 Actions minutes; private ones include 2,000 minutes/month (macOS minutes count 10×). No paid
 hosting is involved.
+
+To sign Android builds in CI, add these repository secrets (Settings → Secrets and variables →
+Actions):
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | `base64 -w0 android/keystore/baseline-release.jks` |
+| `ANDROID_STORE_PASSWORD` | keystore password |
+| `ANDROID_KEY_PASSWORD` | key password |
+
+Without them the release APK is still built, but unsigned. The workflow uploads every bundle
+as a downloadable artifact, and the same files are mirrored in `release/`.
 
 ---
 
