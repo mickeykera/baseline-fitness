@@ -1,5 +1,5 @@
 import {
-  DAY_SLOTS, SPLITS, pickExercise, type DayType, type Pattern,
+  SPLITS, pickExercise, slotsFor, type DayType, type Pattern,
 } from './data'
 
 /* ------------------------------------------------------------------ types */
@@ -92,6 +92,15 @@ export interface AppState {
   createdAt: string
 }
 
+export interface Account {
+  id: string
+  name: string
+  email: string
+  passwordSalt: string
+  passwordHash: string
+  createdAt: string
+}
+
 /* ------------------------------------------------------------------ state */
 
 export const DEFAULT_AI: AISettings = { provider: 'offline', apiKey: '', model: '' }
@@ -109,13 +118,18 @@ export const DEFAULT_STATE: AppState = {
 }
 
 const KEY = 'baseline.state.v1'
+const ACCOUNTS_KEY = 'baseline.accounts.v1'
+const ACTIVE_ACCOUNT_KEY = 'baseline.active-account.v1'
+
+function hydrate(parsed: Partial<AppState> | null | undefined): AppState {
+  return { ...structuredClone(DEFAULT_STATE), ...(parsed || {}), ai: { ...DEFAULT_AI, ...(parsed?.ai || {}) } }
+}
 
 export function loadState(): AppState {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return structuredClone(DEFAULT_STATE)
-    const parsed = JSON.parse(raw) as Partial<AppState>
-    return { ...structuredClone(DEFAULT_STATE), ...parsed, ai: { ...DEFAULT_AI, ...(parsed.ai || {}) } }
+    return hydrate(JSON.parse(raw) as Partial<AppState>)
   } catch {
     return structuredClone(DEFAULT_STATE)
   }
@@ -129,6 +143,111 @@ export function saveState(state: AppState) {
   }
 }
 
+/* --------------------------------------------------------------- accounts */
+
+export function randomId(): string {
+  try {
+    if (typeof globalThis.crypto?.randomUUID === 'function') return crypto.randomUUID()
+  } catch { /* fall through */ }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+async function derivePassword(password: string, salt: string): Promise<string> {
+  const enc = new TextEncoder()
+  try {
+    if (globalThis.crypto?.subtle) {
+      const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits'])
+      const bits = await crypto.subtle.deriveBits(
+        { name: 'PBKDF2', salt: enc.encode(salt), iterations: 120_000, hash: 'SHA-256' },
+        key,
+        256,
+      )
+      return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('')
+    }
+  } catch { /* fall back below */ }
+  let h = 2166136261
+  const input = `${salt}:${password}`
+  for (let i = 0; i < input.length; i++) h = Math.imul(h ^ input.charCodeAt(i), 16777619)
+  return (h >>> 0).toString(16).padStart(8, '0')
+}
+
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase()
+}
+
+export async function makeAccount(name: string, email: string, password: string): Promise<Account> {
+  const salt = randomId()
+  return {
+    id: randomId(),
+    name: name.trim(),
+    email: normalizeEmail(email),
+    passwordSalt: salt,
+    passwordHash: await derivePassword(password, salt),
+    createdAt: new Date().toISOString(),
+  }
+}
+
+export async function checkPassword(account: Account, password: string): Promise<boolean> {
+  return (await derivePassword(password, account.passwordSalt)) === account.passwordHash
+}
+
+export function loadAccounts(): Account[] {
+  try {
+    const raw = localStorage.getItem(ACCOUNTS_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as Account[]
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((a) => a && a.id && a.email && a.passwordHash)
+  } catch {
+    return []
+  }
+}
+
+export function saveAccounts(accounts: Account[]) {
+  try {
+    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts))
+  } catch (e) {
+    console.warn('Could not persist accounts', e)
+  }
+}
+
+export function loadActiveAccountId(): string | null {
+  try { return localStorage.getItem(ACTIVE_ACCOUNT_KEY) } catch { return null }
+}
+
+export function saveActiveAccountId(id: string | null) {
+  try {
+    if (id) localStorage.setItem(ACTIVE_ACCOUNT_KEY, id)
+    else localStorage.removeItem(ACTIVE_ACCOUNT_KEY)
+  } catch { /* ignore */ }
+}
+
+function accountStateKey(id: string): string {
+  return `${KEY}.${id}`
+}
+
+export function loadAccountState(id: string): AppState {
+  try {
+    const raw = localStorage.getItem(accountStateKey(id))
+    if (!raw) return structuredClone(DEFAULT_STATE)
+    return hydrate(JSON.parse(raw) as Partial<AppState>)
+  } catch {
+    return structuredClone(DEFAULT_STATE)
+  }
+}
+
+export function saveAccountState(id: string, state: AppState) {
+  try {
+    localStorage.setItem(accountStateKey(id), JSON.stringify(state))
+  } catch (e) {
+    console.warn('Could not persist account state', e)
+  }
+}
+
+export function removeAccountState(id: string) {
+  try { localStorage.removeItem(accountStateKey(id)) } catch { /* ignore */ }
+}
+
 export function exportState(state: AppState): string {
   return JSON.stringify(state, null, 2)
 }
@@ -138,7 +257,7 @@ export function importState(raw: string): AppState {
   if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.sessions)) {
     throw new Error('That file is not a Baseline backup.')
   }
-  return { ...structuredClone(DEFAULT_STATE), ...parsed, ai: { ...DEFAULT_AI, ...(parsed.ai || {}) } }
+  return hydrate(parsed)
 }
 
 /* ---------------------------------------------------------------- planner */
@@ -182,29 +301,33 @@ export function generatePlan(p: Profile): Plan {
   const daysWanted = Math.max(1, Math.min(6, p.days))
   const spec = SPLITS[daysWanted]
   const seenTypes: Record<string, number> = {}
-  const compoundSets = p.experience === 'beginner' ? 3 : p.goal === 'strength' ? 4 : 3
-  const isoSets = p.experience === 'beginner' ? 2 : 3
+  const compoundSets = p.experience === 'beginner' ? 3 : p.goal === 'strength' || p.goal === 'muscle' ? 4 : 3
+  const isoSets = p.experience === 'beginner' ? 2 : p.goal === 'muscle' ? 3 : p.goal === 'strength' ? 2 : 2
 
   const days: PlanDay[] = spec.map((d) => {
     const variant = seenTypes[d.type] ?? 0
     seenTypes[d.type] = variant + 1
     const chosen: string[] = []
-    const slots = DAY_SLOTS[d.type]
+    const slots = slotsFor(d.type, p.goal)
     const exercises: PlanExercise[] = slots.map((pattern) => {
-      const ex = pickExercise(pattern, p.equipment, variant, chosen)
+      const ex = pickExercise(pattern, p.equipment, variant, chosen, p.goal)
       chosen.push(ex.id)
       const compound = !!ex.compound
       const isIso = !compound || pattern === 'core' || pattern === 'shoulder' || pattern === 'arms' || pattern === 'calf'
       const reps: [number, number] =
         p.goal === 'strength' && compound ? [4, 6]
-          : p.goal === 'fat' ? [10, 15]
-            : [8, 12]
+          : p.goal === 'strength' ? [8, 10]
+            : p.goal === 'muscle' && compound ? [6, 10]
+              : p.goal === 'muscle' ? [10, 15]
+                : p.goal === 'fat' ? [10, 15]
+                  : p.goal === 'recomp' && compound ? [8, 12]
+                    : [10, 15]
       return {
         exerciseId: ex.id,
         pattern,
         sets: compound ? compoundSets : isoSets,
-        repMin: isIso ? Math.max(8, reps[0] + 2) : reps[0],
-        repMax: isIso ? Math.max(12, reps[1] + 5) : reps[1],
+        repMin: isIso ? Math.max(8, reps[0] + (p.goal === 'fat' ? 2 : 0)) : reps[0],
+        repMax: isIso ? Math.max(12, reps[1] + (p.goal === 'fat' ? 3 : 2)) : reps[1],
       }
     })
     return { name: d.name, type: d.type, focus: d.focus, exercises }

@@ -222,6 +222,10 @@ export function Onboarding() {
               <div className="eyebrow">Your plan</div>
               <h2 style={{ marginTop: 12 }}>{form.name ? `${form.name}, this is` : 'This is'} your baseline.</h2>
               <p className="qsub">{plan.summary}</p>
+              <p className="tiny dim" style={{ marginTop: 8, maxWidth: '72ch', lineHeight: 1.55 }}>
+                <Icon name="info" size={12} /> Exercise selection follows your goal, experience, equipment and
+                training days. Body measurements set calories and macros, not which movements you do.
+              </p>
 
               <div className="grid three keep" style={{ marginTop: 22 }}>
                 <div className="stat" style={{ background: 'var(--ink)', color: 'var(--paper)', borderColor: 'var(--ink)' }}>
@@ -248,7 +252,7 @@ export function Onboarding() {
                       <div style={{ fontWeight: 600, fontSize: 14 }}>{d.name}</div>
                       <div className="tiny dim">{d.focus}</div>
                     </div>
-                    <div className="tiny dim mono">{d.exercises.length} movements</div>
+                    <div className="tiny dim mono">{d.exercises.length} movements · {d.exercises.reduce((n, e) => n + e.sets, 0)} sets</div>
                   </div>
                 ))}
               </div>

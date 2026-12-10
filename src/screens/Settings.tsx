@@ -363,7 +363,7 @@ export function Settings() {
           It is not medical advice, diagnosis or treatment. If you have an injury, are pregnant, or have a history of
           disordered eating, work with a qualified professional.
         </p>
-        <span className="tiny dim">v1.0.0</span>
+        <span className="tiny dim">v1.1.0</span>
       </div>
 
       {resetOpen && (

@@ -1,7 +1,7 @@
 # Baseline
 
 **Live app:** <https://mickeykera.github.io/baseline-fitness/>
-**Downloads:** <https://github.com/mickeykera/baseline-fitness/releases/tag/v1.0.0>
+**Downloads:** <https://github.com/mickeykera/baseline-fitness/releases/tag/v1.1.0>
 
 An original, evidence-based fitness app — web, Android, iOS and desktop — with a coach that
 runs **on your device** or on a **free AI key you own**, so there is no server bill.
@@ -17,6 +17,8 @@ runs **on your device** or on a **free AI key you own**, so there is no server b
 - **Onboarding** — goal, experience, days per week, equipment, activity, body measurements.
 - **Plan generator** — Mifflin–St Jeor BMR, activity-adjusted TDEE, goal-aware calories,
   protein/fat/carb/fibre/water targets, and a split that adapts to 1–6 training days.
+  Fat loss, muscle, recomposition and strength each get a different session template,
+  exercise order and volume target — not the same list with different numbers.
 - **Movement library** — 60+ exercises tagged by movement pattern and equipment, so a gym,
   a pair of dumbbells or a bodyweight-only setup all produce a real plan.
 - **Workout logger** — sets, reps, load, rest timer, exercise swaps, double-progression
@@ -25,7 +27,9 @@ runs **on your device** or on a **free AI key you own**, so there is no server b
 - **Progress** — bodyweight trend chart, weekly average, weigh-ins, adherence chart, sessions.
 - **Coach** — a rules engine that reads your targets and logs, plus optional Gemini / Groq /
   OpenRouter / local Ollama support.
-- **Local-first** — no account, no backend, no analytics. Export/import JSON any time.
+- **Local accounts** — add people to one device, sign in with a password, switch profiles and
+  keep each person’s plan, logs and progress separate.
+- **Local-first** — no backend, no analytics. Export/import JSON any time.
 
 ## Download the builds
 
@@ -34,12 +38,12 @@ Every file below is produced by the GitHub Actions workflow in this repository.
 | Platform | File | Notes |
 | --- | --- | --- |
 | Web / PWA | `baseline-web.zip` | Unzip and host the folder, or run locally. Installable from Chrome/Edge/Safari. |
-| Android | `baseline-1.0.apk` | Signed release, Android 7.0+. Enable “install unknown apps”, then tap the file. |
-| Android (debug) | `baseline-1.0-debug.apk` | Same app with developer logging. |
-| iOS / iPadOS | `baseline-1.0-ios-unsigned.ipa` | Unsigned. Re-sign with AltStore/Sideloadly and a free Apple ID (7-day limit). |
-| Windows x64 | `baseline-1.0.0-windows-x64-setup.exe` | NSIS installer. Also available as `.msi`. |
-| macOS | `baseline-1.0.0-macos-universal.dmg` | Universal build for Apple silicon and Intel. |
-| Linux x64 | `baseline-1.0.0-linux-amd64.AppImage` | Portable; `chmod +x` and run. Also `.deb` and `.rpm`. |
+| Android | `baseline-1.1.apk` | Signed release, Android 7.0+. Enable “install unknown apps”, then tap the file. |
+| Android (debug) | `baseline-1.1-debug.apk` | Same app with developer logging. |
+| iOS / iPadOS | `baseline-1.1-ios-unsigned.ipa` | Unsigned. Re-sign with AltStore/Sideloadly and a free Apple ID (7-day limit). |
+| Windows x64 | `baseline-1.1.0-windows-x64-setup.exe` | NSIS installer. Also available as `.msi`. |
+| macOS | `baseline-1.1.0-macos-universal.dmg` | Universal build for Apple silicon and Intel. |
+| Linux x64 | `baseline-1.1.0-linux-amd64.AppImage` | Portable; `chmod +x` and run. Also `.deb` and `.rpm`. |
 
 Windows and macOS builds are not code-signed, so the OS shows a warning on first launch
 (SmartScreen: “More info → Run anyway”; macOS: right-click → Open). The web build and the
@@ -47,6 +51,22 @@ Android APK need no such workaround. iOS signing needs a paid Apple Developer ac
 TestFlight/App Store, or the free 7-day sideload route above.
 
 A `SHA256SUMS.txt` in `release/` lets you verify each download.
+
+### Why are the APK and IPA so small?
+
+They are thin native shells around the same static web bundle, not a second copy of the app:
+
+| File | Download | Uncompressed | What is inside |
+| --- | --- | --- | --- |
+| Android APK | ~3.4 MB | ~8.6 MB | ~7.1 MB `classes.dex` (Capacitor/Android bridge), the web assets, icons and manifest |
+| iOS IPA | ~924 KB | ~2.1 MB | ~860 KB Capacitor framework, ~110 KB Cordova shim, the web assets and a small executable |
+| Web zip | ~429 KB | — | Minified JS (~367 KB), CSS (~34 KB) and icons |
+
+The app has no video, no bundled exercise photos, no native database engine and **no local
+language model**. The plan engine and offline coach are a few hundred kilobytes of JavaScript;
+the optional AI modes send requests to a provider you own or to Ollama on your computer. That is
+why the installers are smaller than typical fitness apps — and why they install and run offline
+without downloading anything on first launch.
 
 ## Run the web app
 
@@ -68,6 +88,24 @@ the latest source. Other zero-cost options:
 
 The build is a PWA: open it in Chrome/Edge/Safari and “Install app” / “Add to Home Screen”.
 Offline support comes from `public/sw.js` (web only — the native shells already bundle assets).
+
+## Local accounts (sign-in)
+
+The **Users** tab adds local accounts to a shared device:
+
+- Create an account with a name, email and password. The first account adopts whatever profile
+  and logs already exist; later accounts start blank and run their own onboarding.
+- Sign out, sign in, switch account or remove an account from the same page. A password is
+  required to switch back to a protected account.
+- Each account gets its own plan, workout history, weigh-ins, food log and AI settings. The data
+  lives under a separate `localStorage` key per account.
+- Passwords are salted and hashed with PBKDF2-SHA-256 (120,000 iterations) before being stored.
+  The plain password is never written to storage.
+
+There is no Baseline server, so there is **no sync, email verification or password reset**. If
+the browser data is cleared, the accounts are gone — export a JSON backup from
+**Settings → Export JSON** first. A local password separates profiles; it does not encrypt the
+browser store, and anyone with developer-tools access to the device can read the data.
 
 ---
 
@@ -156,10 +194,10 @@ Ready-to-install builds are in `release/`:
 
 | File | What it is |
 | --- | --- |
-| `baseline-1.0.apk` | Signed release build (smaller, recommended) |
-| `baseline-1.0-debug.apk` | Debug build with dev logging |
+| `baseline-1.1.apk` | Signed release build (smaller, recommended) |
+| `baseline-1.1-debug.apk` | Debug build with dev logging |
 
-Install with `adb install -r release/baseline-1.0.apk`, or copy the APK to the phone and tap it.
+Install with `adb install -r release/baseline-1.1.apk`, or copy the APK to the phone and tap it.
 
 ## iOS (IPA)
 
@@ -234,8 +272,8 @@ as a downloadable artifact, and the same files are mirrored in `release/`.
 src/
   App.tsx              route + app shell (rail, mobile tabs)
   store.tsx            React context
-  lib.ts               types, plan generator, nutrition, storage, AI providers
-  data.ts              exercise library, splits, equipment matching
+  lib.ts               types, plan generator, nutrition, accounts, storage, AI providers
+  data.ts              exercise library, splits, goal-aware slots and exercise order
   ui.tsx               icons, rings, modal, toasts
   screens/
     Landing.tsx        marketing page
@@ -245,8 +283,12 @@ src/
     Fuel.tsx           macro tracking and food log
     Progress.tsx       weight chart, adherence, session history
     Coach.tsx          chat UI + provider status
+    Users.tsx          local accounts, add/switch/remove people
+    SignIn.tsx         device sign-in screen
     Settings.tsx       profile, free-AI setup, data, install guide
   styles.css           design system (white / navy / electric blue)
+scripts/
+  plan-check.mjs       asserts goals produce different plans and safe equipment picks
 public/
   manifest.webmanifest, sw.js, icons
 android/               Capacitor Android project
@@ -257,15 +299,19 @@ src-tauri/             Tauri desktop shell
 
 ## Data & privacy
 
-- Profile, sessions, weigh-ins, food and chat live in the device’s `localStorage`.
-- No account, no analytics, no third-party scripts, no server.
+- Profile, sessions, weigh-ins, food, chat and local accounts live in the device’s `localStorage`.
+- No backend, no analytics, no third-party scripts. Account passwords are salted and hashed
+  locally; they are never sent anywhere.
 - AI requests only happen when you configure a provider and send a message.
 - Back up from **Settings → Export JSON** before clearing browser data or switching phones.
 
 ## Customising
 
-- **Exercises / splits** — `src/data.ts`.
+- **Exercises / splits** — `src/data.ts`. Goal-specific session templates live in `GOAL_DAY_SLOTS`;
+  the goal-first exercise order lives in `GOAL_PICKS`.
 - **Calorie & macro maths** — `generatePlan()` in `src/lib.ts`.
+- **Plan regression check** — `npm run test:plan` (also runs in CI) asserts that fat loss, muscle,
+  recomp and strength produce different exercises, volume and rep ranges at every split size.
 - **Coach personality / rules** — `buildSystemPrompt()` and `offlineAnswer()` in `src/lib.ts`.
 - **Design tokens** — the `:root` block in `src/styles.css`.
 - **App id / name** — `capacitor.config.ts`, `src-tauri/tauri.conf.json`, `android/app/build.gradle`,
@@ -276,6 +322,8 @@ src-tauri/             Tauri desktop shell
 - Calorie and macro numbers are estimates; the weekly trend is the feedback loop.
 - Plans are generated templates, not a replacement for a coach who can see you move.
 - The offline coach is not a general-purpose LLM. Connect a free key for open-ended chat.
+- Local accounts have no server sync and no password reset. Clearing browser data removes them,
+  so export a JSON backup first.
 - iOS signed builds, App Store/Play Store distribution and desktop code-signing are outside
   what can be produced without paid accounts.
 - Not medical advice. If you have an injury, are pregnant, or have a history of disordered

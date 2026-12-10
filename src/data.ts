@@ -108,6 +108,8 @@ const EQUIP_PREF: Record<'gym' | 'home' | 'bodyweight', Equip[]> = {
 }
 
 export type DayType = 'full' | 'upper' | 'lower' | 'push' | 'pull' | 'legs'
+export type PlanGoal = 'fat' | 'muscle' | 'recomp' | 'strength'
+
 export const DAY_SLOTS: Record<DayType, Pattern[]> = {
   full: ['squat', 'pushH', 'pullV', 'hinge', 'pushV', 'pullH', 'core'],
   upper: ['pushH', 'pullV', 'pushV', 'pullH', 'shoulder', 'arms', 'core'],
@@ -115,6 +117,86 @@ export const DAY_SLOTS: Record<DayType, Pattern[]> = {
   push: ['pushH', 'pushV', 'shoulder', 'arms', 'core'],
   pull: ['pullV', 'pullH', 'shoulder', 'arms', 'core'],
   legs: ['squat', 'hinge', 'lunge', 'calf', 'core'],
+}
+
+/** Goals change the session template: strength days are shorter and
+ *  compound-led; hypertrophy days add isolation volume; fat-loss and
+ *  recomposition days keep more full-body movement. */
+export const GOAL_DAY_SLOTS: Record<PlanGoal, Partial<Record<DayType, Pattern[]>>> = {
+  strength: {
+    full: ['squat', 'pushH', 'hinge', 'pullV', 'pushV', 'core'],
+    upper: ['pushH', 'pullV', 'pushV', 'pullH', 'arms', 'core'],
+    lower: ['squat', 'hinge', 'lunge', 'calf', 'core'],
+    push: ['pushH', 'pushV', 'shoulder', 'arms'],
+    pull: ['pullV', 'pullH', 'shoulder', 'arms'],
+    legs: ['squat', 'hinge', 'lunge', 'calf', 'core'],
+  },
+  muscle: {
+    full: ['squat', 'pushH', 'pullV', 'hinge', 'pushV', 'pullH', 'shoulder', 'arms'],
+    upper: ['pushH', 'pullV', 'pushV', 'pullH', 'shoulder', 'arms', 'arms', 'core'],
+    lower: ['squat', 'hinge', 'lunge', 'calf', 'core', 'arms'],
+    push: ['pushH', 'pushH', 'pushV', 'shoulder', 'arms', 'arms'],
+    pull: ['pullV', 'pullH', 'pullH', 'shoulder', 'arms', 'core'],
+    legs: ['squat', 'hinge', 'lunge', 'calf', 'core', 'core'],
+  },
+  fat: {
+    full: ['squat', 'pushH', 'pullV', 'hinge', 'pushV', 'pullH', 'lunge', 'core'],
+    upper: ['pushH', 'pullV', 'pushV', 'pullH', 'shoulder', 'arms', 'core'],
+    lower: ['squat', 'hinge', 'lunge', 'calf', 'arms', 'core'],
+    push: ['pushH', 'pushV', 'shoulder', 'arms', 'core'],
+    pull: ['pullV', 'pullH', 'shoulder', 'arms', 'core'],
+    legs: ['squat', 'hinge', 'lunge', 'calf', 'core'],
+  },
+  recomp: {},
+}
+
+export function slotsFor(type: DayType, goal: PlanGoal): Pattern[] {
+  return GOAL_DAY_SLOTS[goal][type] ?? DAY_SLOTS[type]
+}
+
+/** Goal-first exercise ordering. Equipment availability is still applied on
+ *  top, so a home or bodyweight setup always gets a valid movement. */
+const GOAL_PICKS: Record<PlanGoal, Partial<Record<Pattern, string[]>>> = {
+  strength: {
+    squat: ['back-squat', 'front-squat', 'leg-press', 'hack-squat', 'goblet-squat', 'bw-squat'],
+    hinge: ['deadlift', 'rdl', 'trap-bar', 'hip-thrust', 'db-rdl', 'back-extension', 'glute-bridge', 'good-morning'],
+    pushH: ['bench', 'incline-db', 'db-bench', 'machine-press', 'pushup', 'band-press', 'cable-fly'],
+    pushV: ['ohp', 'db-ohp', 'machine-shoulder', 'pike-pushup', 'band-ohp'],
+    pullH: ['barbell-row', 'chest-supported-row', 'cable-row', 'db-row', 'inverted-row', 'band-row'],
+    pullV: ['pullup', 'lat-pulldown', 'assisted-pullup', 'band-pulldown'],
+    lunge: ['split-squat', 'walking-lunge', 'reverse-lunge', 'step-up', 'leg-extension'],
+    shoulder: ['face-pull', 'lateral-raise', 'rear-delt-fly', 'wall-slide'],
+    arms: ['dip', 'curl', 'triceps-pushdown', 'hammer-curl', 'skull-crusher', 'diamond-pushup'],
+    core: ['hanging-knee-raise', 'plank', 'cable-crunch', 'dead-bug', 'side-plank'],
+    calf: ['standing-calf', 'seated-calf'],
+  },
+  muscle: {
+    squat: ['hack-squat', 'leg-press', 'back-squat', 'goblet-squat', 'front-squat', 'bw-squat', 'band-squat'],
+    hinge: ['hip-thrust', 'rdl', 'db-rdl', 'deadlift', 'back-extension', 'good-morning', 'glute-bridge', 'trap-bar'],
+    pushH: ['incline-db', 'db-bench', 'machine-press', 'bench', 'cable-fly', 'pushup', 'band-press'],
+    pushV: ['db-ohp', 'machine-shoulder', 'ohp', 'pike-pushup', 'band-ohp'],
+    pullH: ['chest-supported-row', 'cable-row', 'db-row', 'barbell-row', 'band-row', 'inverted-row'],
+    pullV: ['lat-pulldown', 'pullup', 'assisted-pullup', 'band-pulldown'],
+    lunge: ['leg-extension', 'split-squat', 'walking-lunge', 'step-up', 'reverse-lunge'],
+    shoulder: ['lateral-raise', 'rear-delt-fly', 'face-pull', 'wall-slide'],
+    arms: ['curl', 'triceps-pushdown', 'hammer-curl', 'skull-crusher', 'dip', 'diamond-pushup'],
+    core: ['cable-crunch', 'hanging-knee-raise', 'dead-bug', 'plank', 'side-plank'],
+    calf: ['seated-calf', 'standing-calf'],
+  },
+  fat: {
+    squat: ['goblet-squat', 'bw-squat', 'leg-press', 'back-squat', 'hack-squat', 'band-squat', 'front-squat'],
+    hinge: ['db-rdl', 'glute-bridge', 'hip-thrust', 'rdl', 'back-extension', 'deadlift', 'good-morning'],
+    pushH: ['pushup', 'db-bench', 'machine-press', 'band-press', 'incline-db', 'bench', 'cable-fly'],
+    pushV: ['db-ohp', 'pike-pushup', 'machine-shoulder', 'ohp', 'band-ohp'],
+    pullH: ['inverted-row', 'db-row', 'cable-row', 'band-row', 'chest-supported-row', 'barbell-row'],
+    pullV: ['assisted-pullup', 'lat-pulldown', 'band-pulldown', 'pullup'],
+    lunge: ['walking-lunge', 'reverse-lunge', 'step-up', 'split-squat', 'leg-extension'],
+    shoulder: ['face-pull', 'lateral-raise', 'rear-delt-fly', 'wall-slide'],
+    arms: ['diamond-pushup', 'dip', 'triceps-pushdown', 'curl', 'hammer-curl', 'skull-crusher'],
+    core: ['dead-bug', 'plank', 'side-plank', 'hanging-knee-raise', 'cable-crunch'],
+    calf: ['standing-calf', 'seated-calf'],
+  },
+  recomp: {},
 }
 
 export interface DaySpec { name: string; type: DayType; focus: string }
@@ -152,22 +234,26 @@ export const SPLITS: Record<number, DaySpec[]> = {
   ],
 }
 
-/** Pick an exercise for a slot, varying between same-type days (A/B). */
+/** Pick an exercise for a slot, varying between same-type days (A/B) and
+ *  biasing the order toward the training goal. */
 export function pickExercise(
   pattern: Pattern,
   equipment: ('gym' | 'home' | 'bodyweight'),
   variant = 0,
   exclude: string[] = [],
+  goal: PlanGoal = 'recomp',
 ): Exercise {
   const allowed = EQUIP_SETS[equipment]
   const pref = EQUIP_PREF[equipment]
+  const goalOrder = GOAL_PICKS[goal][pattern] ?? []
   const candidates = EXERCISES.filter(
     (e) => e.pattern === pattern && e.equipment.some((q) => allowed.includes(q)) && !exclude.includes(e.id),
   )
   const pool = candidates.length ? candidates : EXERCISES.filter((e) => e.pattern === pattern)
   const score = (e: Exercise) => {
     const best = Math.min(...e.equipment.map((q) => pref.indexOf(q)).filter((i) => i >= 0))
-    return (e.compound ? 0 : 10) + (best === Infinity ? 20 : best)
+    const goalRank = goalOrder.indexOf(e.id)
+    return (goalRank >= 0 ? goalRank * 2 : 80) + (e.compound ? 0 : 10) + (best === Infinity ? 20 : best)
   }
   const sorted = [...pool].sort((a, b) => score(a) - score(b))
   return sorted[variant % sorted.length]
