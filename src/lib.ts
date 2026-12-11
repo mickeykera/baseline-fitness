@@ -160,10 +160,10 @@ const ENV = ((import.meta as unknown as { env?: Record<string, string | undefine
 /** Public monetization config. Checkout URLs and the AI proxy are injected at
  *  build time; everything else works with the defaults. */
 export const PRO_CONFIG = {
-  monthlyCheckout: ENV.VITE_LEMON_CHECKOUT_MONTHLY ?? '',
-  annualCheckout: ENV.VITE_LEMON_CHECKOUT_ANNUAL ?? '',
-  licenseApi: (ENV.VITE_LICENSE_API ?? 'https://api.lemonsqueezy.com/v1/licenses').replace(/\/$/, ''),
-  aiProxy: (ENV.VITE_AI_PROXY_URL ?? '').replace(/\/$/, ''),
+  monthlyCheckout: ENV.VITE_LEMON_CHECKOUT_MONTHLY || '',
+  annualCheckout: ENV.VITE_LEMON_CHECKOUT_ANNUAL || '',
+  licenseApi: (ENV.VITE_LICENSE_API || 'https://api.lemonsqueezy.com/v1/licenses').replace(/\/$/, ''),
+  aiProxy: (ENV.VITE_AI_PROXY_URL || '').replace(/\/$/, ''),
   freeProfiles: 1,
   freeDailyMessages: 15,
   proDailyMessages: 300,
