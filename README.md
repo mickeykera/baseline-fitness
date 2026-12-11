@@ -396,6 +396,9 @@ src-tauri/             Tauri desktop shell
   Pro then remains active offline for 14 days.
 - Pro status is device-local. It is not an account, so it does not sync across devices — activate
   the same license key on each one (within the license’s activation limit).
+- Pro gating for local features (profiles, analytics) is enforced in the app. The hosted Pro
+  model and its limits are enforced by the worker, so the paid value that costs money to serve
+  is protected server-side.
 - Local accounts have no server sync and no password reset. Clearing browser data removes them,
   so export a JSON backup first.
 - iOS signed builds, App Store/Play Store distribution and desktop code-signing are outside
