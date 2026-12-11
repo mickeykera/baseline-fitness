@@ -1,7 +1,7 @@
 {
   "name": "Baseline — evidence-based training",
   "short_name": "Baseline",
-  "description": "Personalized training, nutrition targets and an on-device AI coach. No account, no server.",
+  "description": "Personalized training, nutrition targets and a coach that reads your log. Free plan forever; Pro adds the stronger hosted coach.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

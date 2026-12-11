@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { PRO_CONFIG } from '../lib'
 import { useApp } from '../store'
 import { Icon } from '../ui'
 
@@ -8,7 +9,7 @@ function initials(name: string): string {
 }
 
 export function Users() {
-  const { accounts, currentAccount, state, createAccount, signIn, signOut, updateAccount, removeAccount } = useApp()
+  const { accounts, currentAccount, state, createAccount, signIn, signOut, updateAccount, removeAccount, isPro, openUpgrade } = useApp()
   const [name, setName] = useState(currentAccount?.name ?? state.profile?.name ?? '')
   const [email, setEmail] = useState(currentAccount?.email ?? '')
   const [profileError, setProfileError] = useState('')
@@ -42,6 +43,10 @@ export function Users() {
   async function addUser(e: React.FormEvent) {
     e.preventDefault()
     setAddError('')
+    if (!isPro && accounts.length >= PRO_CONFIG.freeProfiles) {
+      setAddError('The free plan includes one local profile. Upgrade to Pro for unlimited profiles.')
+      return
+    }
     if (newPassword !== newConfirm) { setAddError('The passwords do not match.'); return }
     setAddBusy(true)
     const problem = await createAccount(newName, newEmail, newPassword)
@@ -78,7 +83,13 @@ export function Users() {
           </p>
         </div>
         <div className="page-actions">
-          <button className="btn blue" onClick={() => { setAdding((v) => !v); setAddError('') }}>
+          <button className="btn blue" onClick={() => {
+            if (!isPro && accounts.length >= PRO_CONFIG.freeProfiles) {
+              openUpgrade('Add unlimited profiles with Pro')
+              return
+            }
+            setAdding((v) => !v); setAddError('')
+          }}>
             <Icon name="plus" size={16} /> Add user
           </button>
         </div>
@@ -145,9 +156,18 @@ export function Users() {
           <ul className="account-facts">
             <li><b>Separate data.</b> Each account has its own plan, workouts, food log and progress.</li>
             <li><b>On this device.</b> Passwords are hashed and stored locally. There is no server, sync or password reset.</li>
-            <li><b>No subscription.</b> Free AI keys and the offline coach still work per account.</li>
+            <li><b>Free includes one profile.</b> Pro removes the limit and adds the stronger hosted coach.</li>
             <li><b>Back up.</b> Use Settings → Export JSON before clearing browser data or moving to a new device.</li>
           </ul>
+          {!isPro && (
+            <div className="callout info" style={{ marginTop: 14 }}>
+              <Icon name="user" size={16} />
+              <div className="tiny">
+                You’re using {accounts.length} of {PRO_CONFIG.freeProfiles} free profile{PRO_CONFIG.freeProfiles === 1 ? '' : 's'}.
+                {' '}<button className="link-btn" onClick={() => openUpgrade('Add unlimited profiles with Pro')}>Go Pro for unlimited profiles</button>.
+              </div>
+            </div>
+          )}
           <div className="callout" style={{ marginTop: 14 }}>
             <Icon name="shield" size={16} />
             <div className="tiny">

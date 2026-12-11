@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { askCoach, PROVIDER_META, type ChatMessage } from '../lib'
+import {
+  askCoach, aiQuota, hostedAiReady, todayISO, PROVIDER_META, PRO_CONFIG, type ChatMessage,
+} from '../lib'
 import { useApp } from '../store'
 import { Icon } from '../ui'
 
@@ -13,9 +15,9 @@ const STARTERS = [
   'How do I know when to deload?',
 ]
 
-function initialMessages(): ChatMessage[] {
+function initialMessages(key: string): ChatMessage[] {
   try {
-    const raw = localStorage.getItem(CHAT_KEY)
+    const raw = localStorage.getItem(key)
     if (raw) {
       const parsed = JSON.parse(raw) as ChatMessage[]
       if (Array.isArray(parsed) && parsed.length) return parsed
@@ -28,16 +30,20 @@ function initialMessages(): ChatMessage[] {
 }
 
 export function Coach() {
-  const { state, go } = useApp()
+  const { state, go, update, isPro, openUpgrade, currentAccount } = useApp()
   const profile = state.profile!
   const plan = state.plan!
-  const [messages, setMessages] = useState<ChatMessage[]>(initialMessages)
+  const chatKey = `${CHAT_KEY}.${currentAccount?.id ?? 'guest'}`
+  const [messages, setMessages] = useState<ChatMessage[]>(() => initialMessages(chatKey))
   const [input, setInput] = useState('')
   const [thinking, setThinking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const meta = PROVIDER_META[state.ai.provider]
+  const quota = aiQuota(state, isPro)
+  const usingHosted = state.ai.provider === 'baseline' && hostedAiReady()
+  const limitReached = state.ai.provider === 'baseline' && quota.left <= 0
 
   useEffect(() => {
     const ask = sessionStorage.getItem('baseline.ask')
@@ -49,22 +55,35 @@ export function Coach() {
   }, [])
 
   useEffect(() => {
-    localStorage.setItem(CHAT_KEY, JSON.stringify(messages.slice(-60)))
+    localStorage.setItem(chatKey, JSON.stringify(messages.slice(-60)))
     const el = scrollRef.current
     if (el) el.scrollTop = el.scrollHeight
-  }, [messages, thinking])
+  }, [messages, thinking, chatKey])
 
   async function send(text: string) {
     const content = text.trim()
     if (!content || thinking) return
+    if (limitReached) {
+      openUpgrade('You’ve used today’s free hosted messages')
+      return
+    }
     setInput('')
     setError(null)
     const next = [...messages, { role: 'user' as const, content }]
     setMessages(next)
     setThinking(true)
     try {
-      const reply = await askCoach(next, profile, plan, state.sessions, state.foods, state.ai)
+      const reply = await askCoach(next, profile, plan, state.sessions, state.foods, state.ai, state.subscription)
       setMessages((m) => [...m, { role: 'assistant', content: reply }])
+      if (usingHosted) {
+        update((s) => ({
+          ...s,
+          aiUsage: {
+            date: todayISO(),
+            hosted: (s.aiUsage.date === todayISO() ? s.aiUsage.hosted : 0) + 1,
+          },
+        }))
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong.')
     } finally {
@@ -91,8 +110,13 @@ export function Coach() {
         <div className="row" style={{ gap: 8 }}>
           <span className={`badge ${state.ai.provider === 'offline' ? 'line' : 'blue'}`}>
             <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor' }} />
-            {state.ai.provider === 'offline' ? 'On-device' : meta.name}
+            {state.ai.provider === 'baseline' ? (usingHosted ? 'Baseline AI' : 'On-device fallback') : state.ai.provider === 'offline' ? 'On-device' : meta.name}
           </span>
+          {state.ai.provider === 'baseline' && (
+            <span className="badge line tiny" title="Hosted coach messages remaining today">
+              {quota.left}/{quota.limit}
+            </span>
+          )}
           <button className="icon-btn" onClick={clearChat} aria-label="Clear chat"><Icon name="refresh" size={16} /></button>
           <button className="icon-btn" onClick={() => go({ name: 'app', tab: 'settings' })} aria-label="Coach settings"><Icon name="settings" size={16} /></button>
         </div>
@@ -108,7 +132,11 @@ export function Coach() {
             <div className="tiny dim">
               {state.ai.provider === 'offline'
                 ? 'Rules engine · works offline · private'
-                : `${meta.name} · ${state.ai.model || meta.models[0]} · request goes direct`}
+                : state.ai.provider === 'baseline'
+                  ? usingHosted
+                    ? `Hosted · ${isPro ? 'Pro model' : 'standard model'} · ${quota.left} messages left today`
+                    : 'Hosted AI unavailable · using the on-device engine'
+                  : `${meta.name} · ${state.ai.model || meta.models[0]} · request goes direct`}
             </div>
           </div>
           <span className="badge line tiny" style={{ fontSize: 9 }}>Not medical advice</span>
@@ -132,7 +160,22 @@ export function Coach() {
               <Icon name="info" size={16} />
               <div>
                 <b>Couldn’t reach the AI.</b> {error}{' '}
+                {limitReached && (
+                  <button className="btn sm blue" style={{ marginLeft: 6 }} onClick={() => openUpgrade('You’ve used today’s free hosted messages')}>Upgrade</button>
+                )}
                 <button className="btn sm ghost" style={{ marginLeft: 6 }} onClick={() => go({ name: 'app', tab: 'settings' })}>Open settings</button>
+              </div>
+            </div>
+          )}
+          {limitReached && !error && (
+            <div className="callout" style={{ alignSelf: 'stretch' }}>
+              <Icon name="coach" size={16} />
+              <div>
+                <b>Today’s hosted messages are used up.</b> The on-device coach still works, or Pro raises the limit to {PRO_CONFIG.proDailyMessages} a day and uses the stronger model.
+                <div className="row" style={{ gap: 8, marginTop: 10 }}>
+                  <button className="btn sm blue" onClick={() => openUpgrade('You’ve used today’s free hosted messages')}>Go Pro</button>
+                  <button className="btn sm ghost" onClick={() => go({ name: 'app', tab: 'settings' })}>Use built-in coach</button>
+                </div>
               </div>
             </div>
           )}
@@ -167,11 +210,22 @@ export function Coach() {
       {state.ai.provider === 'offline' && (
         <div className="row between wrap" style={{ gap: 12, padding: '2px 2px 0' }}>
           <p className="tiny dim" style={{ maxWidth: '62ch' }}>
-            You are using the built-in coach: deterministic, offline and private. For open-ended conversation, connect a free
-            API key or a local Ollama model — no hosting or card required.
+            You are using the built-in coach: deterministic, offline and private. For open-ended conversation, switch to
+            Baseline AI in Settings — free accounts get a daily allowance, Pro gets the stronger model.
           </p>
           <button className="btn sm ghost" onClick={() => go({ name: 'app', tab: 'settings' })}>
-            <Icon name="key" size={14} /> Connect free AI
+            <Icon name="coach" size={14} /> Try Baseline AI
+          </button>
+        </div>
+      )}
+      {state.ai.provider === 'baseline' && !isPro && (
+        <div className="row between wrap" style={{ gap: 12, padding: '2px 2px 0' }}>
+          <p className="tiny dim" style={{ maxWidth: '62ch' }}>
+            Free includes {PRO_CONFIG.freeDailyMessages} hosted messages a day. Pro raises that to {PRO_CONFIG.proDailyMessages},
+            uses the stronger model, and removes the profile limit.
+          </p>
+          <button className="btn sm ghost" onClick={() => openUpgrade()}>
+            <Icon name="zap" size={14} /> See Pro
           </button>
         </div>
       )}

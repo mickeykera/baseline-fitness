@@ -1,10 +1,11 @@
 # Baseline
 
 **Live app:** <https://mickeykera.github.io/baseline-fitness/>
-**Downloads:** <https://github.com/mickeykera/baseline-fitness/releases/tag/v1.1.0>
+**Downloads:** <https://github.com/mickeykera/baseline-fitness/releases/tag/v1.2.0>
 
-An original, evidence-based fitness app — web, Android, iOS and desktop — with a coach that
-runs **on your device** or on a **free AI key you own**, so there is no server bill.
+An original, evidence-based fitness app — web, Android, iOS and desktop — with a hosted coach
+on a free daily allowance, an **on-device coach that always works offline**, and optional
+support for your own AI key.
 
 > Baseline is an independent project in the “science-based training” category. It is **not**
 > affiliated with Built With Science and does not copy their programs, branding, videos or
@@ -25,11 +26,50 @@ runs **on your device** or on a **free AI key you own**, so there is no server b
   suggestions from your previous session, session history and volume.
 - **Nutrition** — macro rings, food log, quick-add presets, remaining-protein meal ideas.
 - **Progress** — bodyweight trend chart, weekly average, weigh-ins, adherence chart, sessions.
-- **Coach** — a rules engine that reads your targets and logs, plus optional Gemini / Groq /
-  OpenRouter / local Ollama support.
+- **Coach** — Baseline AI on a hosted model (daily allowance), a deterministic on-device
+  coach that works offline, plus optional Gemini / Groq / OpenRouter / local Ollama support.
+- **Plans** — a genuinely usable free tier, with an optional Pro subscription for the stronger
+  coach, unlimited profiles and advanced analytics.
 - **Local accounts** — add people to one device, sign in with a password, switch profiles and
   keep each person’s plan, logs and progress separate.
-- **Local-first** — no backend, no analytics. Export/import JSON any time.
+- **Local-first** — no backend for your training data, no analytics. Export/import JSON any time.
+
+## Plans
+
+| | Free | Pro |
+| --- | --- | --- |
+| Plan generator, workout log, nutrition, progress | ✅ | ✅ |
+| On-device coach | ✅ always | ✅ always |
+| Local profiles | 1 | Unlimited |
+| Hosted Baseline AI | 15 messages/day | 300 messages/day |
+| Hosted model | Standard | Stronger Pro model |
+| Advanced analytics and projections | — | ✅ |
+| Price | $0 forever | $6.99/month or $49/year ($4.08/mo) |
+
+Billing is handled by **Lemon Squeezy** as merchant of record. Checkout happens on their hosted
+page; the purchase email contains a license key that activates Pro on the device. The app
+validates the key against Lemon Squeezy’s public API and keeps Pro active for a 14-day offline
+grace period. The key is stored on the device — there is no Baseline account and no server-side
+profile.
+
+The free plan is deliberately complete: the planner, logging, progress charts and on-device
+coach are never paywalled. Pro pays for the hosted model and the convenience features.
+
+### Configuring checkout and licenses
+
+Build-time variables live in `.env.example`:
+
+```bash
+VITE_LEMON_CHECKOUT_MONTHLY=  # hosted checkout URL for the monthly variant
+VITE_LEMON_CHECKOUT_ANNUAL=   # hosted checkout URL for the annual variant
+VITE_AI_PROXY_URL=            # deployed Baseline AI worker
+VITE_LICENSE_API=             # optional override, defaults to Lemon Squeezy
+```
+
+Without checkout URLs the pricing modal still opens but shows a configuration notice instead of
+a broken link. Without `VITE_AI_PROXY_URL` the app uses the on-device coach and tells you so.
+For GitHub Pages, add `LEMON_CHECKOUT_MONTHLY`, `LEMON_CHECKOUT_ANNUAL` and `AI_PROXY_URL` as
+repository **variables**; the workflow passes them to the Vite build.
 
 ## Download the builds
 
@@ -38,12 +78,12 @@ Every file below is produced by the GitHub Actions workflow in this repository.
 | Platform | File | Notes |
 | --- | --- | --- |
 | Web / PWA | `baseline-web.zip` | Unzip and host the folder, or run locally. Installable from Chrome/Edge/Safari. |
-| Android | `baseline-1.1.apk` | Signed release, Android 7.0+. Enable “install unknown apps”, then tap the file. |
-| Android (debug) | `baseline-1.1-debug.apk` | Same app with developer logging. |
-| iOS / iPadOS | `baseline-1.1-ios-unsigned.ipa` | Unsigned. Re-sign with AltStore/Sideloadly and a free Apple ID (7-day limit). |
-| Windows x64 | `baseline-1.1.0-windows-x64-setup.exe` | NSIS installer. Also available as `.msi`. |
-| macOS | `baseline-1.1.0-macos-universal.dmg` | Universal build for Apple silicon and Intel. |
-| Linux x64 | `baseline-1.1.0-linux-amd64.AppImage` | Portable; `chmod +x` and run. Also `.deb` and `.rpm`. |
+| Android | `baseline-1.2.apk` | Signed release, Android 7.0+. Enable “install unknown apps”, then tap the file. |
+| Android (debug) | `baseline-1.2-debug.apk` | Same app with developer logging. |
+| iOS / iPadOS | `baseline-1.2-ios-unsigned.ipa` | Unsigned. Re-sign with AltStore/Sideloadly and a free Apple ID (7-day limit). |
+| Windows x64 | `baseline-1.2.0-windows-x64-setup.exe` | NSIS installer. Also available as `.msi`. |
+| macOS | `baseline-1.2.0-macos-universal.dmg` | Universal build for Apple silicon and Intel. |
+| Linux x64 | `baseline-1.2.0-linux-amd64.AppImage` | Portable; `chmod +x` and run. Also `.deb` and `.rpm`. |
 
 Windows and macOS builds are not code-signed, so the OS shows a warning on first launch
 (SmartScreen: “More info → Run anyway”; macOS: right-click → Open). The web build and the
@@ -109,25 +149,23 @@ browser store, and anyone with developer-tools access to the device can read the
 
 ---
 
-## The AI problem (no hosting, no money)
+## The AI problem (hosting without a server bill)
 
-There are four ways to run the coach. **The default costs nothing and needs no internet.**
-A longer walkthrough, including failure modes, lives in [`docs/AI-FREE.md`](docs/AI-FREE.md).
+There are five ways to run the coach. **The on-device coach costs nothing and needs no internet.**
+A longer walkthrough of the free-key options lives in [`docs/AI-FREE.md`](docs/AI-FREE.md).
 
 | Mode | Cost | Setup | What it is |
 | --- | --- | --- | --- |
-| **Built-in coach** (default) | $0 forever | None | Deterministic rules engine using your calories, macros, split and recent logs. Answers plateau, protein, cardio, sleep, deload, meal and motivation questions. |
+| **Baseline AI** (default) | included / Pro | Configured at build time | Hosted model behind a small Cloudflare Worker. Free accounts get 15 messages/day on the standard model; Pro gets 300/day and the stronger model. |
+| **On-device coach** | $0 forever | None | Deterministic rules engine using your calories, macros, split and recent logs. Answers plateau, protein, cardio, sleep, deload, meal and motivation questions. |
 | **Gemini free tier** | $0 | Paste a key | Google AI Studio key. Flash models, generous daily limits, no card. |
 | **Groq free tier** | $0 | Paste a key | Very fast Llama hosting, free daily rate limits, no card. |
 | **OpenRouter free models** | $0 | Paste a key | Models whose id ends in `:free`. One key, many models. |
 | **Ollama (local)** | $0 | Install Ollama | The model runs on your computer. No key, no cloud, fully private. |
 
-**Why this works without a backend:** the app is static. When you add a key, the request goes
-**from your device straight to the provider**. There is no Baseline server in the middle to pay
-for, and no shared key to protect. Your key is stored in local storage on your device.
-
-Gemini, Groq and OpenRouter all allow browser-origin requests, so the same key works in every
-build — web, Android, iOS and desktop. There is no native bridge, proxy or per-platform key.
+Baseline AI keeps the model key on the server. If the worker is missing or unreachable, the app
+falls back to the on-device coach instead of failing. Your own provider key still sends requests
+**from your device straight to the provider**; there is no proxy in that path.
 
 | Platform | Built-in coach | Free key | Ollama |
 | --- | --- | --- | --- |
@@ -160,6 +198,30 @@ OLLAMA_ORIGINS='*' ollama serve
 ```
 
 Then choose **Ollama** in Settings with model `llama3.2`. Desktop only; nothing leaves the machine.
+
+### Deploying Baseline AI (optional)
+
+`worker/` is a Cloudflare Worker that holds the Gemini key, verifies Lemon Squeezy licenses and
+applies daily limits. Cloudflare’s free plan covers normal usage; Gemini’s free tier or a paid key
+covers the model calls.
+
+```bash
+cd worker
+npm install
+npx wrangler login
+npx wrangler secret put GEMINI_API_KEY
+npx wrangler deploy
+```
+
+Optional but recommended: create a KV namespace (`npx wrangler kv namespace create AI_QUOTA`),
+paste its id into `worker/wrangler.toml`, and redeploy so the server can enforce the daily limits
+instead of trusting the client. Set `ALLOWED_ORIGINS` to your site before launch. Then build the
+app with `VITE_AI_PROXY_URL=https://baseline-ai.<subdomain>.workers.dev`.
+
+Endpoints: `GET /health` reports readiness and model names; `POST /chat` accepts
+`{ messages, system, deviceId }` and an optional `Authorization: Bearer <license-key>`;
+`POST /license` forwards a key to Lemon Squeezy for activation. Full notes are in
+[`worker/README.md`](worker/README.md).
 
 ---
 
@@ -194,10 +256,10 @@ Ready-to-install builds are in `release/`:
 
 | File | What it is |
 | --- | --- |
-| `baseline-1.1.apk` | Signed release build (smaller, recommended) |
-| `baseline-1.1-debug.apk` | Debug build with dev logging |
+| `baseline-1.2.apk` | Signed release build (smaller, recommended) |
+| `baseline-1.2-debug.apk` | Debug build with dev logging |
 
-Install with `adb install -r release/baseline-1.1.apk`, or copy the APK to the phone and tap it.
+Install with `adb install -r release/baseline-1.2.apk`, or copy the APK to the phone and tap it.
 
 ## iOS (IPA)
 
@@ -285,10 +347,12 @@ src/
     Coach.tsx          chat UI + provider status
     Users.tsx          local accounts, add/switch/remove people
     SignIn.tsx         device sign-in screen
-    Settings.tsx       profile, free-AI setup, data, install guide
+    Upgrade.tsx        pricing, checkout and license activation
+    Settings.tsx       profile, AI setup, plan and billing, data, install guide
   styles.css           design system (white / navy / electric blue)
 scripts/
   plan-check.mjs       asserts goals produce different plans and safe equipment picks
+worker/                Cloudflare Worker for Baseline AI and license checks
 public/
   manifest.webmanifest, sw.js, icons
 android/               Capacitor Android project
@@ -300,9 +364,12 @@ src-tauri/             Tauri desktop shell
 ## Data & privacy
 
 - Profile, sessions, weigh-ins, food, chat and local accounts live in the device’s `localStorage`.
-- No backend, no analytics, no third-party scripts. Account passwords are salted and hashed
-  locally; they are never sent anywhere.
-- AI requests only happen when you configure a provider and send a message.
+- Pro status is also device-local: a validated Lemon Squeezy license key is stored on that device.
+- No backend for training data, no analytics, no third-party scripts. Account passwords are
+  salted and hashed locally; they are never sent anywhere.
+- Hosted AI requests include your profile, targets, split and recent logs so the answer is
+  specific. The worker does not store prompts; with KV enabled it stores only daily counters
+  keyed by a hash. Your own provider key sends requests from the device.
 - Back up from **Settings → Export JSON** before clearing browser data or switching phones.
 
 ## Customising
@@ -321,7 +388,14 @@ src-tauri/             Tauri desktop shell
 
 - Calorie and macro numbers are estimates; the weekly trend is the feedback loop.
 - Plans are generated templates, not a replacement for a coach who can see you move.
-- The offline coach is not a general-purpose LLM. Connect a free key for open-ended chat.
+- The on-device coach is not a general-purpose LLM. Baseline AI or your own key gives
+  open-ended chat.
+- Hosted AI needs a deployed worker and a model key. Until those are configured, the build says
+  so and uses the on-device coach.
+- Checkout needs real Lemon Squeezy checkout URLs. License validation needs a network connection;
+  Pro then remains active offline for 14 days.
+- Pro status is device-local. It is not an account, so it does not sync across devices — activate
+  the same license key on each one (within the license’s activation limit).
 - Local accounts have no server sync and no password reset. Clearing browser data removes them,
   so export a JSON backup first.
 - iOS signed builds, App Store/Play Store distribution and desktop code-signing are outside

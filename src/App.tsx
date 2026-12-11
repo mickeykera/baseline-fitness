@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   checkPassword, loadAccountState, loadAccounts, loadActiveAccountId, loadState,
   makeAccount, normalizeEmail, removeAccountState, saveAccountState, saveAccounts,
   saveActiveAccountId, saveState, streakOf, DEFAULT_STATE,
+  subscriptionIsPro, validateLicenseKey, checkoutUrl, checkoutReady, DEFAULT_SUBSCRIPTION,
+  withDeviceSubscription, saveDeviceSubscription, PRO_CONFIG,
   type Account, type AppState,
 } from './lib'
-import { AppCtx, type Route, type Tab } from './store'
+import { AppCtx, type BillingPlan, type Route, type Tab } from './store'
 import { Icon, Logo, Toaster, toast } from './ui'
 import { Landing } from './screens/Landing'
 import { Onboarding } from './screens/Onboarding'
@@ -17,6 +19,7 @@ import { Coach } from './screens/Coach'
 import { Settings } from './screens/Settings'
 import { Users } from './screens/Users'
 import { SignIn } from './screens/SignIn'
+import { Upgrade } from './screens/Upgrade'
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'today', label: 'Today', icon: 'today' },
@@ -56,12 +59,12 @@ export default function App() {
     const id = loadActiveAccountId()
     return id && loadAccounts().some((a) => a.id === id) ? id : null
   })
-  const [state, setState] = useState<AppState>(() => (userId ? loadAccountState(userId) : loadState()))
+  const [state, setState] = useState<AppState>(() => withDeviceSubscription(userId ? loadAccountState(userId) : loadState()))
   const [route, setRoute] = useState<Route>(() => {
     const hasAccounts = loadAccounts().length > 0
     const active = loadActiveAccountId()
     if (hasAccounts && !active) return { name: 'app', tab: 'account' }
-    const initial = active ? loadAccountState(active) : loadState()
+    const initial = withDeviceSubscription(active ? loadAccountState(active) : loadState())
     const fallback: Route = initial.onboarded ? { name: 'app', tab: 'today' } : { name: 'landing' }
     return location.hash ? parseHash(fallback) : fallback
   })
@@ -96,7 +99,7 @@ export default function App() {
     const account = accounts.find((a) => a.email === normalizeEmail(email))
     if (!account) return 'No local account uses that email.'
     if (!(await checkPassword(account, password))) return 'That password is not right.'
-    const next = loadAccountState(account.id)
+    const next = withDeviceSubscription(loadAccountState(account.id))
     setUserId(account.id)
     saveActiveAccountId(account.id)
     setState(next)
@@ -123,11 +126,14 @@ export default function App() {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return 'Enter a valid email address.'
     if (password.length < 6) return 'Use a password with at least 6 characters.'
     if (accounts.some((a) => a.email === normalizeEmail(email))) return 'That email already has a local account.'
+    if (!subscriptionIsPro(state.subscription) && accounts.length >= PRO_CONFIG.freeProfiles) {
+      return 'The free plan includes one local profile. Upgrade to Pro for unlimited profiles.'
+    }
 
     const first = accounts.length === 0
     const account = await makeAccount(name, email, password)
     const nextAccounts = [...accounts, account]
-    const initial = first ? state : structuredClone(DEFAULT_STATE)
+    const initial = withDeviceSubscription(first ? state : structuredClone(DEFAULT_STATE))
 
     saveAccounts(nextAccounts)
     saveAccountState(account.id, initial)
@@ -178,9 +184,127 @@ export default function App() {
     toast('Account removed')
   }
 
+  const [upgradeOpen, setUpgradeOpen] = useState(false)
+  const [upgradeReason, setUpgradeReason] = useState('')
+  const licenceChecked = useRef(false)
+  const isPro = subscriptionIsPro(state.subscription)
+
+  const openUpgrade = (reason = '') => {
+    setUpgradeReason(reason)
+    setUpgradeOpen(true)
+  }
+  const closeUpgrade = () => setUpgradeOpen(false)
+
+  const startCheckout = (plan: BillingPlan) => {
+    if (!checkoutReady()) {
+      toast('Checkout is not configured in this build yet.')
+      return
+    }
+    const url = checkoutUrl(plan)
+    if (!url) {
+      toast(`The ${plan} checkout link is missing.`)
+      return
+    }
+    const opened = window.open(url, '_blank', 'noopener,noreferrer')
+    if (!opened) location.href = url
+  }
+
+  const activateLicense = async (raw: string): Promise<string | null> => {
+    const key = raw.trim()
+    if (!key) return 'Paste the license key from your purchase email.'
+    try {
+      const result = await validateLicenseKey(key)
+      if (!result.valid) return result.error || 'That license is not active. Check the key in your purchase email.'
+      const now = new Date().toISOString()
+      const nextSub = {
+        tier: 'pro' as const,
+        licenseKey: key,
+        status: 'active' as const,
+        variant: result.variant,
+        customerEmail: result.customerEmail,
+        activatedAt: state.subscription.activatedAt || now,
+        expiresAt: result.expiresAt,
+        lastCheckedAt: now,
+      }
+      saveDeviceSubscription(nextSub)
+      update((s) => ({ ...s, subscription: nextSub }))
+      toast('Pro unlocked on this device', 'blue')
+      return null
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Could not validate that key.'
+      return msg.includes('Failed to fetch') || msg.includes('NetworkError')
+        ? 'Could not reach the license server. Check your connection and try again.'
+        : msg
+    }
+  }
+
+  const refreshLicense = async (): Promise<string | null> => {
+    const key = state.subscription.licenseKey
+    if (!key) return 'No license key saved on this device.'
+    try {
+      const result = await validateLicenseKey(key)
+      if (!result.valid) {
+        const nextSub = {
+          ...state.subscription,
+          tier: 'free' as const,
+          status: result.status === 'expired' ? 'expired' as const : 'inactive' as const,
+          expiresAt: result.expiresAt,
+          lastCheckedAt: new Date().toISOString(),
+        }
+        saveDeviceSubscription(nextSub)
+        update((s) => ({ ...s, subscription: nextSub }))
+        return result.error || 'That license is no longer active.'
+      }
+      const nextSub = {
+        ...state.subscription,
+        tier: 'pro' as const,
+        status: 'active' as const,
+        variant: result.variant || state.subscription.variant,
+        customerEmail: result.customerEmail || state.subscription.customerEmail,
+        expiresAt: result.expiresAt,
+        lastCheckedAt: new Date().toISOString(),
+      }
+      saveDeviceSubscription(nextSub)
+      update((s) => ({ ...s, subscription: nextSub }))
+      toast('Pro license is active', 'blue')
+      return null
+    } catch {
+      const nextSub = {
+        ...state.subscription,
+        status: 'offline' as const,
+        lastCheckedAt: new Date().toISOString(),
+      }
+      saveDeviceSubscription(nextSub)
+      update((s) => ({ ...s, subscription: nextSub }))
+      toast('Could not reach the license server — Pro stays active for 14 days', 'blue')
+      return null
+    }
+  }
+
+  const clearLicense = () => {
+    const nextSub = structuredClone(DEFAULT_SUBSCRIPTION)
+    saveDeviceSubscription(nextSub)
+    update((s) => ({ ...s, subscription: nextSub }))
+    toast('License removed from this device')
+  }
+
+  useEffect(() => {
+    if (licenceChecked.current) return
+    licenceChecked.current = true
+    const fromHash = location.hash.includes('?') ? new URLSearchParams(location.hash.split('?')[1]).get('license_key') : null
+    const key = new URLSearchParams(location.search).get('license_key') || fromHash
+    if (!key) return
+    void activateLicense(key).then((problem) => {
+      if (problem) toast(problem)
+    })
+    const clean = location.pathname + location.hash.replace(/\?.*$/, '')
+    history.replaceState(null, '', clean || '#/')
+  }, [])
+
   const ctx = {
     state, update, route, go, toast,
     accounts, currentAccount, createAccount, signIn, signOut, updateAccount, removeAccount,
+    isPro, upgradeReason, openUpgrade, closeUpgrade, startCheckout, activateLicense, refreshLicense, clearLicense,
   }
 
   let content: React.ReactNode
@@ -218,6 +342,20 @@ export default function App() {
           </button>
 
           <div className="rail-foot">
+            {isPro ? (
+              <div className="rail-pro on">
+                <span className="badge blue tiny" style={{ fontSize: 9 }}>PRO</span>
+                <b>Baseline Pro</b>
+                <span className="tiny dim">Hosted AI + unlimited profiles</span>
+              </div>
+            ) : (
+              <button className="rail-pro" onClick={() => openUpgrade()}>
+                <span className="badge tiny" style={{ fontSize: 9 }}>PRO</span>
+                <b>Unlock Baseline Pro</b>
+                <span className="tiny dim">Stronger AI · more profiles</span>
+                <Icon name="right" size={13} />
+              </button>
+            )}
             <div className="streak-card">
               <div style={{ fontSize: 9, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--muted)', fontWeight: 700 }}>Current streak</div>
               <div className="n">{streakOf(state.sessions)}<span style={{ fontFamily: 'var(--ui)', fontSize: 13, color: 'var(--muted)' }}> days</span></div>
@@ -225,7 +363,7 @@ export default function App() {
             </div>
             <div className={`ai-pill ${state.ai.provider === 'offline' ? 'off' : ''}`}>
               <span className="led" />
-              {state.ai.provider === 'offline' ? 'Built-in coach' : state.ai.provider === 'ollama' ? 'Local model' : 'Free AI connected'}
+              {state.ai.provider === 'baseline' ? 'Baseline AI' : state.ai.provider === 'offline' ? 'Built-in coach' : state.ai.provider === 'ollama' ? 'Local model' : 'Own AI key'}
             </div>
           </div>
         </aside>
@@ -254,7 +392,7 @@ export default function App() {
             {tab === 'train' && <Train />}
             {tab === 'fuel' && <Fuel />}
             {tab === 'progress' && <Progress />}
-            {tab === 'coach' && <Coach />}
+            {tab === 'coach' && <Coach key={currentAccount?.id ?? 'guest'} />}
             {tab === 'account' && <Users />}
             {tab === 'settings' && <Settings />}
           </main>
@@ -276,6 +414,7 @@ export default function App() {
     <AppCtx.Provider value={ctx}>
       {content}
       <Toaster />
+      {upgradeOpen && <Upgrade />}
     </AppCtx.Provider>
   )
 }

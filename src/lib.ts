@@ -1,5 +1,5 @@
 import {
-  SPLITS, pickExercise, slotsFor, type DayType, type Pattern,
+  EXERCISES, SPLITS, pickExercise, slotsFor, type DayType, type Pattern,
 } from './data'
 
 /* ------------------------------------------------------------------ types */
@@ -10,7 +10,7 @@ export type Experience = 'beginner' | 'intermediate' | 'advanced'
 export type Activity = 'sedentary' | 'light' | 'moderate' | 'high'
 export type Equipment = 'gym' | 'home' | 'bodyweight'
 export type Units = 'metric' | 'imperial'
-export type Provider = 'offline' | 'gemini' | 'groq' | 'openrouter' | 'ollama'
+export type Provider = 'baseline' | 'offline' | 'gemini' | 'groq' | 'openrouter' | 'ollama'
 
 export interface Profile {
   name: string
@@ -89,7 +89,16 @@ export interface AppState {
   weights: WeightEntry[]
   foods: FoodEntry[]
   ai: AISettings
+  subscription: Subscription
+  aiUsage: AIUsage
   createdAt: string
+}
+
+export interface AIUsage {
+  /** Local calendar day the counter belongs to, YYYY-MM-DD. */
+  date: string
+  /** Hosted coach requests used today. */
+  hosted: number
 }
 
 export interface Account {
@@ -101,9 +110,36 @@ export interface Account {
   createdAt: string
 }
 
+export type SubscriptionTier = 'free' | 'pro'
+export type SubscriptionStatus = 'inactive' | 'active' | 'offline' | 'expired'
+
+export interface Subscription {
+  tier: SubscriptionTier
+  licenseKey: string
+  status: SubscriptionStatus
+  variant: string
+  customerEmail: string
+  activatedAt: string | null
+  expiresAt: string | null
+  lastCheckedAt: string | null
+}
+
 /* ------------------------------------------------------------------ state */
 
-export const DEFAULT_AI: AISettings = { provider: 'offline', apiKey: '', model: '' }
+export const DEFAULT_AI: AISettings = { provider: 'baseline', apiKey: '', model: '' }
+
+export const DEFAULT_SUBSCRIPTION: Subscription = {
+  tier: 'free',
+  licenseKey: '',
+  status: 'inactive',
+  variant: '',
+  customerEmail: '',
+  activatedAt: null,
+  expiresAt: null,
+  lastCheckedAt: null,
+}
+
+export const DEFAULT_AI_USAGE: AIUsage = { date: '', hosted: 0 }
 
 export const DEFAULT_STATE: AppState = {
   version: 1,
@@ -114,15 +150,161 @@ export const DEFAULT_STATE: AppState = {
   weights: [],
   foods: [],
   ai: DEFAULT_AI,
+  subscription: DEFAULT_SUBSCRIPTION,
+  aiUsage: DEFAULT_AI_USAGE,
   createdAt: new Date().toISOString(),
 }
 
+const ENV = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env) ?? {}
+
+/** Public monetization config. Checkout URLs and the AI proxy are injected at
+ *  build time; everything else works with the defaults. */
+export const PRO_CONFIG = {
+  monthlyCheckout: ENV.VITE_LEMON_CHECKOUT_MONTHLY ?? '',
+  annualCheckout: ENV.VITE_LEMON_CHECKOUT_ANNUAL ?? '',
+  licenseApi: (ENV.VITE_LICENSE_API ?? 'https://api.lemonsqueezy.com/v1/licenses').replace(/\/$/, ''),
+  aiProxy: (ENV.VITE_AI_PROXY_URL ?? '').replace(/\/$/, ''),
+  freeProfiles: 1,
+  freeDailyMessages: 15,
+  proDailyMessages: 300,
+  monthlyPrice: '$6.99',
+  annualPrice: '$49',
+  annualMonthly: '$4.08',
+} as const
+
+export const hostedAiReady = () => PRO_CONFIG.aiProxy.length > 0
+export const checkoutReady = () => PRO_CONFIG.monthlyCheckout.length > 0 || PRO_CONFIG.annualCheckout.length > 0
+
+export function checkoutUrl(plan: 'monthly' | 'annual'): string {
+  return plan === 'annual' ? PRO_CONFIG.annualCheckout : PRO_CONFIG.monthlyCheckout
+}
+
+/** Stable per-install id used only for anonymous rate limiting at the AI
+ *  proxy. It is random, never derived from the profile, and can be cleared. */
+export function deviceId(): string {
+  const key = 'baseline.device.v1'
+  try {
+    const existing = localStorage.getItem(key)
+    if (existing && existing.length >= 16) return existing
+    const id = randomId().replace(/-/g, '') + randomId().replace(/-/g, '').slice(0, 8)
+    localStorage.setItem(key, id)
+    return id
+  } catch {
+    return 'anonymous-device'
+  }
+}
+
+/** Hosted coach allowance for today, accounting for the local day rollover. */
+export function aiQuota(state: AppState, isPro: boolean): { used: number; limit: number; left: number } {
+  const used = state.aiUsage.date === todayISO() ? state.aiUsage.hosted : 0
+  const limit = isPro ? PRO_CONFIG.proDailyMessages : PRO_CONFIG.freeDailyMessages
+  return { used, limit, left: Math.max(0, limit - used) }
+}
+
+export function subscriptionIsPro(s: Subscription | null | undefined): boolean {
+  if (!s || s.tier !== 'pro' || !s.licenseKey) return false
+  if (s.status !== 'active' && s.status !== 'offline') return false
+  if (s.status === 'offline') {
+    const last = s.lastCheckedAt ? new Date(s.lastCheckedAt).getTime() : 0
+    if (Date.now() - last > 14 * 86_400_000) return false
+  }
+  if (s.expiresAt && new Date(s.expiresAt).getTime() < Date.now()) return false
+  return true
+}
+
+export interface LicenseResult {
+  valid: boolean
+  status: string
+  variant: string
+  customerEmail: string
+  expiresAt: string | null
+  error?: string
+}
+
+/** Lemon Squeezy's public license endpoint. No secret key is involved, so the
+ *  check can run from the web, Capacitor or Tauri shell. */
+export async function validateLicenseKey(raw: string): Promise<LicenseResult> {
+  const key = raw.trim()
+  const empty: LicenseResult = {
+    valid: false, status: 'inactive', variant: '', customerEmail: '', expiresAt: null,
+    error: 'Paste the license key from your purchase email.',
+  }
+  if (!key) return empty
+
+  const res = await fetch(
+    PRO_CONFIG.aiProxy ? `${PRO_CONFIG.aiProxy}/license` : `${PRO_CONFIG.licenseApi}/validate`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ license_key: key }),
+    },
+  )
+
+  let data: {
+    valid?: boolean
+    error?: string | null
+    license_key?: { status?: string; variant_name?: string; expires_at?: string | null }
+    meta?: { customer_email?: string; variant_name?: string }
+  } | null = null
+  try { data = await res.json() } catch { /* handled below */ }
+
+  if (!res.ok) {
+    if (res.status >= 500) throw new Error('The license server is unavailable. Try again in a minute.')
+    return { ...empty, error: data?.error || `License check failed (${res.status}).` }
+  }
+
+  const license = data?.license_key ?? {}
+  const status = license.status ?? (data?.valid ? 'active' : 'inactive')
+  const expiresAt = license.expires_at ?? null
+  const expired = expiresAt ? new Date(expiresAt).getTime() < Date.now() : false
+  const valid = !!data?.valid && status === 'active' && !expired
+
+  return {
+    valid,
+    status: expired ? 'expired' : status,
+    variant: license.variant_name ?? data?.meta?.variant_name ?? '',
+    customerEmail: data?.meta?.customer_email ?? '',
+    expiresAt,
+    error: valid
+      ? undefined
+      : expired
+        ? 'That license has expired. Renew it from your Lemon Squeezy receipt.'
+        : data?.error || 'That license is not active. Check the key or your billing portal.',
+  }
+}
 const KEY = 'baseline.state.v1'
 const ACCOUNTS_KEY = 'baseline.accounts.v1'
 const ACTIVE_ACCOUNT_KEY = 'baseline.active-account.v1'
+const DEVICE_SUB_KEY = 'baseline.subscription.v1'
+
+export function loadDeviceSubscription(): Subscription | null {
+  try {
+    const raw = localStorage.getItem(DEVICE_SUB_KEY)
+    if (!raw) return null
+    return { ...DEFAULT_SUBSCRIPTION, ...(JSON.parse(raw) as Partial<Subscription>) }
+  } catch {
+    return null
+  }
+}
+
+export function saveDeviceSubscription(sub: Subscription) {
+  try { localStorage.setItem(DEVICE_SUB_KEY, JSON.stringify(sub)) } catch { /* ignore */ }
+}
+
+export function withDeviceSubscription(state: AppState): AppState {
+  const device = loadDeviceSubscription()
+  if (!device) return state
+  return { ...state, subscription: device }
+}
 
 function hydrate(parsed: Partial<AppState> | null | undefined): AppState {
-  return { ...structuredClone(DEFAULT_STATE), ...(parsed || {}), ai: { ...DEFAULT_AI, ...(parsed?.ai || {}) } }
+  return {
+    ...structuredClone(DEFAULT_STATE),
+    ...(parsed || {}),
+    ai: { ...DEFAULT_AI, ...(parsed?.ai || {}) },
+    subscription: { ...DEFAULT_SUBSCRIPTION, ...(parsed?.subscription || {}) },
+    aiUsage: { ...DEFAULT_AI_USAGE, ...(parsed?.aiUsage || {}) },
+  }
 }
 
 export function loadState(): AppState {
@@ -490,7 +672,17 @@ export function suggestionFor(
 
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 
+export function exerciseName(id: string): string {
+  return EXERCISES.find((e) => e.id === id)?.name ?? id
+}
+
 export const PROVIDER_META: Record<Provider, { name: string; cost: string; note: string; models: string[] }> = {
+  baseline: {
+    name: 'Baseline AI',
+    cost: 'Included — free daily allowance',
+    note: 'Hosted coaching model with your full context. Pro unlocks the stronger model and a much higher limit.',
+    models: ['baseline-pro', 'baseline-standard'],
+  },
   offline: {
     name: 'Built-in coach',
     cost: 'Free, offline, no account',
@@ -501,7 +693,7 @@ export const PROVIDER_META: Record<Provider, { name: string; cost: string; note:
     name: 'Google Gemini',
     cost: 'Free tier — no card',
     note: 'AI Studio key. Flash models have a generous daily free allowance.',
-    models: ['gemini-2.5-flash', 'gemini-2.0-flash'],
+    models: ['gemini-2.5-flash', 'gemini-2.5-pro'],
   },
   groq: {
     name: 'Groq',
@@ -528,24 +720,36 @@ export function defaultModel(p: Provider): string {
 }
 
 export function buildSystemPrompt(profile: Profile, plan: Plan, sessions: Session[], foods: FoodEntry[]): string {
-  const recent = sessions.slice(-4).map((s) => {
-    const sets = s.exercises.map((e) => `${e.name}: ${e.sets.filter((x) => x.done).map((x) => `${x.weight}kg×${x.reps}`).join(', ')}`).join('; ')
-    return `${s.date} ${s.dayName} — ${sets}`
+  const recent = sessions.slice(-5).map((s) => {
+    const sets = s.exercises.map((e) => {
+      const done = e.sets.filter((x) => x.done)
+      if (!done.length) return null
+      return `${exerciseName(e.exerciseId)}: ${done.map((x) => `${x.weight > 0 ? `${x.weight}kg×` : ''}${x.reps}`).join(', ')}`
+    }).filter(Boolean).join('; ')
+    return `${s.date} ${s.dayName} — ${sets || 'no completed sets'} (${Math.round(s.durationSec / 60)} min)`
   }).join('\n') || 'No sessions logged yet.'
   const today = nutritionForDay(foods, todayISO())
-  return `You are Baseline Coach, an evidence-based strength and nutrition coach.
-You give practical, specific answers grounded in exercise science. You are not a doctor; flag pain, injuries, pregnancy, eating disorders or medical conditions and advise seeing a professional.
-Be concise: 3–6 short sentences or a short list. Never invent the user's data — use the numbers below. If asked for a plan, work within their equipment, days and goal.
+  const dates = [...new Set(sessions.map((s) => s.date))]
+  const week = dates.filter((d) => d >= weekStart(todayISO())).length
+
+  return `You are Baseline Coach, an evidence-based strength, physique and nutrition coach.
+You are direct, specific and practical. You are not a doctor or dietitian; flag pain, injury, pregnancy, eating disorders or medical conditions and tell the person to see a qualified professional.
+Answer the actual question first, then explain the why. Default to 3–6 short sentences or a short list. Use the user's own numbers below; never invent data. If a number is missing, say so and give the rule of thumb.
+When programming, stay inside their equipment, weekly days and goal. Prefer compound movements, double progression (add reps, then load), 0–3 reps in reserve, and 10–20 hard sets per muscle per week. Do not program around pain you cannot assess.
+If the question is vague, make one reasonable assumption, state it, and give a concrete next step. Do not pad answers with warnings or repeat the question.
 
 USER PROFILE
-Name: ${profile.name || 'Athlete'}; ${profile.sex}; age ${profile.age}; ${profile.heightCm} cm; ${profile.weightKg} kg; goal ${GOAL_META[profile.goal].label}; experience ${profile.experience}; ${profile.days} days/week; equipment ${profile.equipment}; activity ${profile.activity}.
+Name: ${profile.name || 'Athlete'}; sex ${profile.sex}; age ${profile.age}; ${profile.heightCm} cm; ${profile.weightKg} kg; goal ${GOAL_META[profile.goal].label}; experience ${profile.experience}; ${profile.days} days/week; equipment ${profile.equipment}; daily activity ${profile.activity}; units ${profile.units}.
 
 CURRENT TARGETS
-${plan.calories} kcal, ${plan.protein} g protein, ${plan.carbs} g carbs, ${plan.fat} g fat, ${plan.fiber} g fibre, ${plan.waterMl} ml water. Estimated TDEE ${plan.tdee} kcal.
-Today so far: ${today.kcal} kcal, ${today.protein} g protein, ${today.carbs} g carbs, ${today.fat} g fat.
+${plan.calories} kcal, ${plan.protein} g protein, ${plan.carbs} g carbs, ${plan.fat} g fat, ${plan.fiber} g fibre, ${plan.waterMl} ml water. Estimated BMR ${plan.bmr} kcal, TDEE ${plan.tdee} kcal.
+Today so far: ${today.kcal} kcal, ${today.protein} g protein, ${today.carbs} g carbs, ${today.fat} g fat. Remaining: ${Math.max(0, plan.calories - today.kcal)} kcal, ${Math.max(0, plan.protein - today.protein)} g protein.
 
-TRAINING SPLIT
-${plan.days.map((d) => `${d.name}: ${d.exercises.map((e) => e.exerciseId).join(', ')}`).join('\n')}
+TRAINING PLAN (${plan.days.length} days)
+${plan.days.map((d) => `${d.name} — ${d.exercises.map((e) => `${exerciseName(e.exerciseId)} ${e.sets}×${e.repMin}–${e.repMax}`).join('; ')}`).join('\n')}
+
+ADHERENCE
+${week} sessions logged this week, ${sessions.length} in total. Streak: ${streakOf(sessions)} days.
 
 RECENT LOGS
 ${recent}`
@@ -575,6 +779,12 @@ function offlineAnswer(qRaw: string, profile: Profile, plan: Plan, sessions: Ses
   if (has('protein', 'how much protein')) {
     return `You're targeting ${plan.protein} g of protein per day (about ${(plan.protein / profile.weightKg).toFixed(1)} g/kg). That's solidly in the evidence-supported range for ${GOAL_META[profile.goal].label.toLowerCase()}.\n\nSpread it over 3–4 meals of ~${Math.round(plan.protein / 4)} g. Easy anchors: Greek yogurt (~10 g/100 g), chicken (~25 g/100 g), eggs (~6 g each), tofu (~12 g/100 g), whey (~24 g/scoop). You have ${remainingProtein} g left today.`
   }
+  if (has('lose fat', 'lose weight', 'fat loss', 'cutting', 'get lean', 'drop fat', 'body fat', 'shred')) {
+    return `For fat loss, protect muscle while the scale trends down${name}. Keep protein at ${plan.protein} g and a moderate deficit around ${plan.calories} kcal — roughly ${Math.max(0, plan.tdee - plan.calories)} kcal below your estimated maintenance.\n\nLift ${plan.days.length}×/week with the same effort, walk 7,000–10,000 steps a day, and judge progress on the 7-day average over 3 weeks. A loss of 0.4–0.8% of bodyweight per week is sustainable; faster usually costs muscle, training quality or adherence.`
+  }
+  if (has('gain weight', 'bulk', 'surplus', 'build muscle', 'put on muscle', 'size')) {
+    return `To build muscle, keep the surplus small${name}. Your target is ${plan.calories} kcal with ${plan.protein} g protein — roughly ${Math.max(0, plan.calories - plan.tdee)} kcal above maintenance.\n\nA gain of 0.1–0.25% of bodyweight per week is enough for most lifters. Progress load or reps on the main lifts, sleep 7–9 hours, and review the weekly average. If the scale climbs faster than that for 3 weeks, trim ~150 kcal from carbs or fat.`
+  }
   if (has('calorie', 'kcal', 'how much should i eat', 'diet', 'deficit', 'surplus')) {
     return `Your maintenance estimate is ${plan.tdee} kcal and your daily target is ${plan.calories} kcal — ${plan.calories < plan.tdee ? `a ${plan.tdee - plan.calories} kcal deficit` : plan.calories > plan.tdee ? `a ${plan.calories - plan.tdee} kcal surplus` : 'maintenance'}.\n\nPrioritise ${plan.protein} g protein, ${plan.fiber} g fibre, and keep the rest flexible. You've logged ${today.kcal} kcal today, so ${remainingKcal} kcal remain. Weigh yourself 3–5 mornings a week and judge the plan on the weekly average.`
   }
@@ -593,10 +803,10 @@ function offlineAnswer(qRaw: string, profile: Profile, plan: Plan, sessions: Ses
   if (has('meal', 'what should i eat', 'food', 'recipe', 'eat today')) {
     return `With ${remainingProtein} g protein and ${remainingKcal} kcal left today, build one meal around a protein anchor plus a fist of vegetables and a carb you enjoy.\n\nExample: 200 g chicken or tofu, a large bowl of greens, 150–200 g cooked rice or potatoes, olive oil or avocado for fats. Or Greek yogurt, berries, oats and a scoop of whey. Keep it boring enough to repeat and tasty enough to keep doing.`
   }
-  if (has('form', 'technique', 'how do i', 'hurt', 'pain', 'injur')) {
+  if (has('technique', 'form check', 'hurt', 'pain', 'injur', 'sharp')) {
     return `If this is sharp pain, numbness, or a joint that feels unstable, stop and see a physio — I can't diagnose that${name}.\n\nFor ordinary technique questions: reduce the load until you can own the full range, film one set from the side, and use the exercise notes in Train. Add load only when every rep looks the same. A physio or coach seeing you move is worth more than any generic cue.`
   }
-  if (has('time', 'minute', 'busy', 'short workout', 'short session', '30 min', 'quick')) {
+  if (has('short workout', 'short session', '30 min', '25 min', 'quick workout', 'no time', 'busy', 'minutes')) {
     return `Short sessions work if you keep the big movements. Do 2 compounds (3 sets each) + 1 accessory (2 sets), resting 90–120 seconds, and stop there — 25 minutes is enough.\n\nWith your ${plan.days.length}-day split, don't add extra days; just make each one count. A 20-minute session logged beats a perfect session planned.`
   }
   if (has('weight', 'scale', 'weigh', 'water weight')) {
@@ -605,7 +815,7 @@ function offlineAnswer(qRaw: string, profile: Profile, plan: Plan, sessions: Ses
   if (has('shoulder', 'delt', 'overhead')) {
     return `Add shoulder volume after the big presses${name}, not before them. Two sets of lateral raises 2–3×/week is a good start — lead with the elbows, stop at shoulder height, and keep the load light enough that the last rep looks like the first.\n\nIf a press hurts overhead, switch to a neutral-grip dumbbell press or a landmine press at a 45° angle. Sharp pain is a stop sign, not a cue.`
   }
-  if (has('arm', 'bicep', 'tricep', 'curl')) {
+  if (has(' arm', 'arms', 'bicep', 'tricep', 'curl')) {
     return `Arms grow from tension and progression, not from endless pump sets. Pick one curl and one triceps movement, keep them in the 10–15 rep range, and add a set or a little load when you hit the top.\n\nOn your split you already get plenty of indirect arm work from rows, presses and pull-ups. 4–8 direct sets per week is enough for most people; more is not automatically better.`
   }
   if (has('warm', 'stretch', 'mobility')) {
@@ -614,11 +824,92 @@ function offlineAnswer(qRaw: string, profile: Profile, plan: Plan, sessions: Ses
   if (has('split', 'program', 'routine', 'days', 'plan')) {
     return `You're on a ${plan.days.length}-day split: ${plan.days.map((d) => d.name).join(', ')}. It's built around ${plan.days.length <= 3 ? 'full-body frequency' : 'a balanced push/pull/legs structure'} and your ${profile.equipment} setup.\n\nRun it for at least 8 weeks before changing the structure. Progress load or reps first, then add a set, then consider a different split. The best split is the one you can repeat.`
   }
+  if (has('bench', 'bench press')) {
+    return `Bench progress is usually a technique and frequency problem before it is a programme problem${name}.\n\nBench 2–3×/week: one heavier day in the 4–6 rep range, one moderate day at 6–10, and keep 1–2 reps in reserve. Pull your shoulder blades back and down, keep the bar over the mid-foot, and touch the same spot every rep. Add 1–2.5 kg only when all sets hit the top of the range with clean form.\n\nIf the bar stalls halfway, add a close-grip or pin press for 2–3 sets of 6–8. If it stalls off the chest, add a paused bench for 3 sets of 3–5.`
+  }
+  if (has('squat', 'deadlift', 'hinge')) {
+    return `For squats and deadlifts, the fastest fix is usually a smaller range you can own${name}. Reduce the load by 10–20%, film one set from the side, and stop the set when your back position changes.\n\nSquat: brace before you descend, knees track over the toes, and drive the floor away. Deadlift: bar over mid-foot, pull the slack out, then push the floor down. Add load weekly only while every rep looks the same. Sharp back or knee pain is a stop sign — get it assessed.`
+  }
+  if (has('pull-up', 'pullup', 'chin-up', 'chinup')) {
+    return `Pull-ups respond to frequency and quality, not one heroic set${name}. Do 3–4 sets of 3–6 reps, 2–3×/week, and stop each set 1 rep before failure.\n\nIf you can't do one: 3 sets of 20–30 second negatives, or band-assisted reps, then build to 5 clean reps. If you can do 8+, add load rather than more reps. Keep the ribs down and lead with the chest, not the chin.`
+  }
+  if (has('abs', 'core', 'six pack')) {
+    return `Visible abs are mostly a body-fat outcome; a strong trunk is a training outcome${name}. Train both.\n\n2–3×/week: one anti-extension drill (dead bug or plank, 3×20–40 s), one anti-rotation drill (Pallof press, 3×10/side), and one flexion drill (cable or machine crunch, 3×10–15). Add load or reps over time. You can't out-crunch ${plan.calories} kcal — the deficit does the revealing.`
+  }
+  if (has('glute', 'hip thrust')) {
+    return `Glutes grow from loaded hip extension and a stable pelvis${name}. Use hip thrusts or glute bridges 2×/week for 3 sets of 8–12, plus a split squat or RDL for 3 sets of 8–10.\n\nAt the top of a hip thrust, tuck the ribs and squeeze for a full second — don't hyperextend the lower back. Add load when 12 clean reps feel easy. Direct glute work is worth 6–10 sets/week on top of squats and deadlifts.`
+  }
+  if (has('chest', 'pec')) {
+    return `For chest growth, cover a press and a fly${name}: one horizontal press (bench or dumbbell press) for 3–4 sets of 6–10, and one fly or cable crossover for 2–3 sets of 10–15, 2×/week.\n\nUse a full range with control; don't bounce. If your shoulders complain, use a neutral grip or a slight decline. Ten to twenty hard sets per week is the productive range — more is not better if recovery drops.`
+  }
+  if (has('how many sets', 'volume', 'sets per', 'too many sets')) {
+    return `A good weekly target is 10–20 hard sets per muscle${name}, spread over 2 sessions where possible. Start at the low end if you're newer or sleep is short.\n\nCount only sets taken within ~3 reps of failure. If performance is still climbing week to week, the volume is working. If joints ache, sleep drops and loads stall for 2 weeks, cut sets by 30–40% for a week before adding anything.`
+  }
+  if (has('rpe', 'rir', 'failure', 'how many reps', 'rep range')) {
+    return `Use reps in reserve (RIR) instead of chasing failure${name}. Most working sets should end with 1–3 reps left; save 0–1 RIR for the last set of isolation work.\n\nCompound lifts: 4–8 reps for strength, 6–12 for muscle. Isolation: 10–20. If you can't describe how many reps you had left, the set was probably too easy or too sloppy. Log the load and reps and beat them next time.`
+  }
+  if (has('rest between', 'how long rest', 'rest time', 'rest period')) {
+    return `Rest long enough to keep the next set quality high${name}. Compounds: 2–3 minutes. Isolation: 60–90 seconds. If you're gasping or the reps drop by more than ~20%, rest longer.\n\nShort rests feel productive but often just reduce volume load. A session timer is fine; ego-resting 45 seconds on squats is not.`
+  }
+  if (has('progress', 'overload', 'add weight', 'increase weight')) {
+    return `Progressive overload is a rule, not a feeling${name}. Use double progression: stay at the same load until you hit the top of the rep range on every set, then add the smallest jump available (usually 1–2.5 kg) and restart at the bottom.\n\nIf load can't increase, add a rep, a set, or a slower lowering phase — one variable at a time. Your log is the source of truth; if the numbers aren't moving over 3–4 weeks, change one input, not the whole plan.`
+  }
+  if (has('knee', 'lower back', 'back pain', 'shoulder pain', 'joint')) {
+    return `I can't diagnose joint pain${name}. If it's sharp, swollen, numb, or getting worse, stop and see a physio or doctor.\n\nFor mild, familiar irritation: reduce load and range to what stays pain-free, swap to a machine or neutral grip, and keep training the rest of the body. Do not push through a joint that changes your movement. A clinician who can see you move is worth more than any generic cue.`
+  }
+  if (has('sick', 'ill', 'cold', 'flu', 'fever')) {
+    return `Use the neck rule${name}: symptoms above the neck (mild cold, congestion) — easy training is usually fine. Fever, chest symptoms, body aches or exhaustion — rest and hydrate.\n\nWhen you return, start at ~60–70% of your usual load and volume for one session. Don't try to "make up" the missed week; just resume the plan. Protein and fluids matter more than training on those days.`
+  }
+  if (has('alcohol', 'drinking', 'beer', 'wine')) {
+    return `Alcohol is calories first and recovery second${name}. It adds 7 kcal/g, blunts sleep quality, and can reduce training performance the next day.\n\nYou don't need perfect abstinence to make progress. Keep it occasional, count the drinks in your log, and avoid heavy sessions the morning after. If fat loss stalls, look at liquid calories before cutting food.`
+  }
+  if (has('fasting', 'intermittent', 'omad', 'skip breakfast', 'fasted', 'fast ')) {
+    return `Intermittent fasting is an adherence tool, not a metabolic advantage${name}. If a shorter eating window helps you hit ${plan.calories} kcal and ${plan.protein} g protein, use it.\n\nThe risk is under-eating protein and over-eating late. Aim for 2–3 protein anchors inside the window, and keep training quality high. Total calories and protein still decide the result.`
+  }
+  if (has('vegan', 'vegetarian', 'plant-based', 'plant based')) {
+    return `Plant-based works fine if protein and micronutrients are planned${name}. Target ${plan.protein} g/day from tofu, tempeh, seitan, lentils, beans, edamame, soy milk and a pea/rice blend.\n\nUse fortified B12, and watch iron, zinc, iodine and omega-3 (algae oil). Combine legumes with grains across the day. Creatine 3–5 g/day is especially useful if you eat no animal products.`
+  }
+  if (has('eat out', 'restaurant', 'takeaway', 'takeout', 'travel', 'hotel', 'holiday', 'vacation', 'trip')) {
+    return `Restaurant and travel days are about damage control, not perfection${name}. Pick a protein anchor first (grilled chicken, fish, steak, tofu), add vegetables, and choose one starch. Sauces and drinks are where the hidden calories live.\n\nAt a hotel gym: goblet squats, push-ups, split squats, rows with a dumbbell, and a plank. Two rounds of 10–12 reps is a real session. Keep walking; steps are the most portable tool you have.`
+  }
+  if (has('sugar', 'junk', 'craving', 'snack', 'sweets')) {
+    return `Cravings usually mean the day is too restrictive or protein is too low${name}. Get ${plan.protein} g protein and 25–35 g fibre in before you decide about treats.\n\nThen plan the treat instead of banning it: one serving, after a meal, logged. A 150–200 kcal snack fits most targets. If you're hungry every night, your deficit may be too aggressive — check the weekly trend before cutting more.`
+  }
+  if (has('hydration', 'dehydrat', 'how much water', 'drink water', 'water intake')) {
+    return `Aim for roughly ${plan.waterMl} ml of water a day${name}, more in heat or on long training days. Urine should be pale straw, not clear or dark.\n\nSweat losses of 1–2% bodyweight already reduce performance. Add a pinch of salt and a carb source for sessions over 60–75 minutes; plain water is fine for shorter ones. Coffee and tea count toward fluids.`
+  }
+  if (has('fibre', 'fiber', 'constipat', 'digest')) {
+    return `Your fibre target is about ${plan.fiber} g/day${name}. Build it from whole foods: beans, lentils, oats, berries, vegetables, chia and whole grains.\n\nIncrease gradually and drink enough water, or you'll feel bloated. If digestion is poor, spread fibre across meals and test one source at a time. A fibre supplement is fine, but food gives you more nutrients for the same calories.`
+  }
+  if (has('caffeine', 'coffee', 'pre-workout', 'pre workout')) {
+    return `Caffeine is the most reliable legal performance aid${name}. 3–6 mg/kg (roughly 200–400 mg for most people) 45–60 minutes before training works for many.\n\nAvoid it within 8–10 hours of bed if sleep is fragile. Pre-workout powders are mostly caffeine plus filler — coffee is cheaper and easier to dose. If you have heart conditions, anxiety or are pregnant, ask a clinician first.`
+  }
+  if (has('stress', 'anxiety', 'overwhelmed', 'busy life')) {
+    return `When stress is high, shrink the plan instead of abandoning it${name}. Keep the two biggest sessions and replace the rest with a 20-minute walk or a short full-body session.\n\nSleep and food consistency do more for recovery than an extra set. Aim for ${plan.protein} g protein and a repeatable calorie target, and treat training as stress relief rather than another performance review.`
+  }
+  if (has('gym anxiety', 'embarrass', 'self-conscious', 'judged')) {
+    return `Most people in a gym are thinking about their own set${name}. Start in a quieter corner, use machines or dumbbells, and bring a written plan so you always know the next move.\n\nHeadphones, a cap and a first exercise you're confident with reduce the spotlight feeling. You belong there at any level. Consistency will do more for your confidence than waiting until you feel ready.`
+  }
+  if (has('pregnan', 'postpartum', 'period', 'menstrual', 'cycle')) {
+    return `Training can continue through pregnancy and menstruation, but the plan should be individual${name}. Clear any new programme with your obstetrician or a clinician who knows your history.\n\nGeneral guardrails: avoid maximal lifting and breath-holding, keep effort moderate, and stop for pain, bleeding, dizziness or reduced fetal movement. Around your period, performance may dip — keep the same plan but autoregulate load. This is not medical advice.`
+  }
+  if (has('too late', 'older', 'over 40', 'over 50', 'in my 40s', 'in my 50s', 'in my 60s', 'age ')) {
+    return `It is not too late${name}. Adults in their 50s, 60s and beyond gain strength and muscle with the same principles — the recovery margin is just smaller.\n\nStart with 2–3 full-body sessions, 8–12 reps, 2–3 reps in reserve, and progress slowly. Keep protein at ${plan.protein} g, add walking, and prioritise sleep and joint-friendly variations. If you have cardiovascular disease, uncontrolled blood pressure or recent surgery, clear the plan with your doctor first.`
+  }
+  if (has('beginner', 'new to', 'start lifting', 'never trained')) {
+    return `Start with 2–3 full-body sessions a week${name}. One squat pattern, one hinge, one push, one pull, one carry or core — 2–3 sets of 8–12, leaving 2–3 reps in reserve.\n\nYour first month is about technique and consistency, not soreness. Add a little load when all sets hit 12 clean reps. Your current plan already fits that structure; run it for 8 weeks before changing anything.`
+  }
+  if (has('home', 'dumbbell', 'bands', 'no gym', 'bodyweight')) {
+    return `You can build real muscle with the kit you have${name}. Use tempo and unilateral work to make light loads harder: 3-second lowers, paused reps, split squats, single-arm rows, push-up variations and band pull-aparts.\n\nAim for 10–20 hard sets per muscle, even if that means more reps per set. Progress by adding reps, then a slower tempo, then a harder variation. Your plan already filters exercises to your ${profile.equipment} setup.`
+  }
+  if (has('swap', 'replace', 'alternative', 'substitute')) {
+    return `Swap by movement pattern, not by exercise name${name}. Keep the same pattern and challenge: horizontal push → push-up or dumbbell press; horizontal pull → row; squat → split squat or leg press; hinge → RDL or hip thrust.\n\nPick the swap that feels stable and lets you progress load or reps. Change one exercise at a time and give it 3–4 weeks before judging it.`
+  }
   if (has('hello', 'hi ', 'hey', 'who are you', 'what can you do')) {
-    return `I'm your Baseline coach${name}. I can work with your actual numbers — ${plan.calories} kcal, ${plan.protein} g protein, ${plan.days.length} training days — and help with plateaus, exercise swaps, meals, recovery and adherence.\n\nFor a deeper conversational answer on any topic, you can connect a free Gemini, Groq or OpenRouter key in Settings. The built-in coach never leaves your device.`
+    return `I'm your Baseline coach${name}. I can use your actual numbers — ${plan.calories} kcal, ${plan.protein} g protein, ${plan.days.length} training days — and help with plateaus, exercise swaps, meals, recovery, injuries and adherence.\n\nAsk a specific question and I'll give a specific answer. Pro adds the hosted Baseline AI for longer, more open-ended coaching; the built-in coach always works offline.`
   }
 
-  const fallback = `Here's what I'd focus on${name}: hit ${plan.protein} g protein and ${plan.calories} kcal, complete ${plan.days.length} sessions this week, and add a little load or a rep when you hit the top of the range.\n\nAsk me about plateaus, soreness, cardio, meals, sleep, deloads or your split and I'll use your logged numbers. For open-ended coaching, connect a free AI key in Settings — it still runs directly from this device.`
+  const fallback = `I can answer that best with one more detail${name}. Are you asking about training, food, recovery or adherence?\n\nIn the meantime, the highest-leverage next step from your data: hit ${plan.protein} g protein and ${plan.calories} kcal today, complete the next ${plan.days[0]?.name ?? 'session'}, and add a rep or a small load when you reach the top of the range.\n\nYou can also ask me about plateaus, soreness, cardio, meals, sleep, deloads, a specific lift or your split — I'll use your logged numbers.`
   return fallback
 }
 
@@ -629,11 +920,51 @@ export async function askCoach(
   sessions: Session[],
   foods: FoodEntry[],
   ai: AISettings,
+  subscription?: Subscription,
 ): Promise<string> {
   const question = history[history.length - 1]?.content ?? ''
   if (ai.provider === 'offline') {
     await new Promise((r) => setTimeout(r, 350))
     return offlineAnswer(question, profile, plan, sessions, foods)
+  }
+
+  if (ai.provider === 'baseline') {
+    // A build without a deployed proxy still works: fall back to the local
+    // engine rather than failing the first conversation.
+    if (!hostedAiReady()) {
+      await new Promise((r) => setTimeout(r, 350))
+      return offlineAnswer(question, profile, plan, sessions, foods)
+    }
+    const pro = subscriptionIsPro(subscription)
+    const system = buildSystemPrompt(profile, plan, sessions, foods)
+    const msgs = history.slice(-12).map((m) => ({ role: m.role, content: m.content }))
+    const res = await fetch(`${PRO_CONFIG.aiProxy}/chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        ...(pro && subscription?.licenseKey ? { Authorization: `Bearer ${subscription.licenseKey}` } : {}),
+      },
+      body: JSON.stringify({
+        messages: msgs,
+        system,
+        deviceId: deviceId(),
+        tier: pro ? 'pro' : 'free',
+      }),
+    })
+    if (!res.ok) {
+      if (res.status === 402 || res.status === 403) {
+        throw new Error('Your free hosted messages are used up for today. Upgrade to Pro for a much higher limit, or switch to the built-in coach in Settings.')
+      }
+      if (res.status === 429) {
+        throw new Error('The hosted coach is busy or you have hit today’s limit. Try again shortly, or switch to the built-in coach in Settings.')
+      }
+      throw new Error(await apiError(res))
+    }
+    const data = await res.json() as { text?: string; model?: string }
+    const text = data?.text?.trim() ?? ''
+    if (!text) throw new Error('The hosted coach returned an empty reply. Try again.')
+    return text
   }
 
   const system = buildSystemPrompt(profile, plan, sessions, foods)
@@ -756,6 +1087,12 @@ async function apiError(res: Response): Promise<string> {
 
 export async function testCoach(ai: AISettings): Promise<string> {
   if (ai.provider === 'offline') return 'Built-in coach ready — no network needed.'
+  if (ai.provider === 'baseline') {
+    if (!hostedAiReady()) throw new Error('Baseline AI is not connected in this build. Use the built-in coach or add your own provider key.')
+    const res = await fetch(`${PRO_CONFIG.aiProxy}/health`, { headers: { Accept: 'application/json' } })
+    if (!res.ok) throw new Error(`Baseline AI is unreachable (${res.status}). Try again shortly.`)
+    return 'Baseline AI is online.'
+  }
   if (ai.provider !== 'ollama' && !ai.apiKey) throw new Error('Paste an API key first, then test the connection.')
   const res = await fetch(
     ai.provider === 'gemini'

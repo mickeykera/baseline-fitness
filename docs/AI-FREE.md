@@ -1,22 +1,28 @@
 # Running the coach for free
 
-Baseline has no backend. That is the whole trick: there is no server to host and no AI bill
-to pay. The coach can run in one of four places.
+Baseline ships with a hosted coach on a free daily allowance **and** an on-device coach that
+always works offline. There is no server bill for your training data, and the free-key options
+below still run entirely from your device.
 
-| Platform | Built-in coach | Free key (Gemini/Groq/OpenRouter) | Ollama |
-| --- | --- | --- | --- |
-| Web / PWA | ✅ offline | ✅ | ✅ on the same computer |
-| Android APK | ✅ offline | ✅ | ❌ localhost is the phone |
-| iOS / iPad | ✅ offline | ✅ | ❌ localhost is the phone |
-| Windows / macOS / Linux | ✅ offline | ✅ | ✅ |
+| Platform | Baseline AI (free allowance) | On-device coach | Free key (Gemini/Groq/OpenRouter) | Ollama |
+| --- | --- | --- | --- | --- |
+| Web / PWA | ✅ | ✅ offline | ✅ | ✅ on the same computer |
+| Android APK | ✅ | ✅ offline | ✅ | ❌ localhost is the phone |
+| iOS / iPad | ✅ | ✅ offline | ✅ | ❌ localhost is the phone |
+| Windows / macOS / Linux | ✅ | ✅ offline | ✅ | ✅ |
 
-Cloud requests go from the device straight to the provider. Gemini reflects the app origin and
-Groq/OpenRouter allow any origin, so the same key works in every build. No proxy or native
-bridge is involved.
+Baseline AI is proxied through a small Cloudflare Worker that holds the model key. Free
+accounts get a daily message allowance on the standard model; Pro gets 300 messages a day on a
+stronger model. If the proxy is not configured or cannot be reached, the app silently falls
+back to the on-device coach.
 
-## 1. Built-in coach — $0, forever, offline
+Cloud requests from a free key go from the device straight to the provider. Gemini reflects the
+app origin and Groq/OpenRouter allow any origin, so the same key works in every build. No proxy
+or native bridge is involved.
 
-The default. It is a rules engine that reads:
+## 1. On-device coach — $0, forever, offline
+
+The fallback and the privacy option. It is a rules engine that reads:
 
 - your calorie and macro targets
 - your split and equipment

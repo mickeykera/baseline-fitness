@@ -58,7 +58,7 @@ function WeightChart({ entries, units }: { entries: { date: string; kg: number }
 }
 
 export function Progress() {
-  const { state, update, toast } = useApp()
+  const { state, update, toast, isPro, openUpgrade } = useApp()
   const profile = state.profile!
   const unit = weightUnit(profile.units)
   const sorted = [...state.weights].sort((a, b) => a.date.localeCompare(b.date))
@@ -81,6 +81,22 @@ export function Progress() {
 
   const maxWeek = Math.max(1, ...weeks.map((w) => w.count))
   const change = latest && first ? latest.kg - first.kg : 0
+
+  const recent4 = weeks.slice(-4)
+  const adherence = state.plan!.days.length
+    ? Math.round((recent4.reduce((n, w) => n + w.count, 0) / (state.plan!.days.length * 4)) * 100)
+    : 0
+  const volume4 = state.sessions
+    .filter((s) => s.date >= isoAddDays(todayISO(), -27))
+    .reduce((n, s) => n + sessionVolume(s), 0)
+  const trendPerWeek = (() => {
+    if (sorted.length < 3) return null
+    const firstDate = new Date(sorted[0].date + 'T12:00:00').getTime()
+    const lastDate = new Date(sorted[sorted.length - 1].date + 'T12:00:00').getTime()
+    const spanWeeks = (lastDate - firstDate) / (7 * 86_400_000)
+    if (spanWeeks < 0.5) return null
+    return (sorted[sorted.length - 1].kg - sorted[0].kg) / spanWeeks
+  })()
 
   function saveWeight() {
     const v = Number(entry)
@@ -109,6 +125,43 @@ export function Progress() {
         <Stat k="7-day average" v={avg7 ? kgToDisplay(avg7, profile.units).toFixed(1) : '—'} unit={avg7 ? ` ${unit}` : ''} d="Smooths daily water swings" />
         <Stat k="Since start" v={latest ? `${change > 0 ? '+' : ''}${kgToDisplay(change, profile.units).toFixed(1)}` : '—'} unit={latest ? ` ${unit}` : ''} d={first ? `From ${kgToDisplay(first.kg, profile.units).toFixed(1)} on ${formatDate(first.date)}` : ''} />
         <Stat k="Sessions" v={state.sessions.length} unit=" total" d={`${weeks[7].count} in the last 7 days`} />
+      </div>
+
+      <div className={`card pad analytics-card ${isPro ? '' : 'locked'}`}>
+        <div className="row between wrap" style={{ gap: 10 }}>
+          <div>
+            <div className="eyebrow no-rule">Advanced analytics {!isPro && <span className="badge line tiny">Pro</span>}</div>
+            <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400 }}>The signal behind the log</h3>
+          </div>
+          {!isPro && <button className="btn sm blue" onClick={() => openUpgrade('Advanced analytics is a Pro feature')}>Unlock <Icon name="right" size={14} /></button>}
+        </div>
+        <div className={`analytics-grid ${isPro ? '' : 'blurred'}`} aria-hidden={!isPro}>
+          <div className="analytics-cell">
+            <div className="k">4-week adherence</div>
+            <div className="v">{adherence}<small>%</small></div>
+            <div className="d">vs {state.plan!.days.length} planned sessions/week</div>
+          </div>
+          <div className="analytics-cell">
+            <div className="k">Volume · 28 days</div>
+            <div className="v">{Math.round(kgToDisplay(volume4, profile.units)).toLocaleString()}<small> {unit}</small></div>
+            <div className="d">Completed load × reps</div>
+          </div>
+          <div className="analytics-cell">
+            <div className="k">Projected · 8 weeks</div>
+            <div className="v">
+              {trendPerWeek == null
+                ? '—'
+                : `${trendPerWeek > 0 ? '+' : ''}${kgToDisplay(trendPerWeek * 8, profile.units).toFixed(1)}`}
+              <small> {unit}</small>
+            </div>
+            <div className="d">{trendPerWeek == null ? 'Needs 3+ weigh-ins' : 'At your current trend'}</div>
+          </div>
+        </div>
+        {!isPro && (
+          <div className="analytics-overlay">
+            <Icon name="lock" size={15} /> Pro turns your log into a forecast and an adherence score.
+          </div>
+        )}
       </div>
 
       <div className="grid progress-grid">

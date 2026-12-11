@@ -2,12 +2,22 @@ import { useRef, useState } from 'react'
 import {
   cmToDisplay, displayToCm, displayToKg, kgToDisplay, generatePlan, todayISO,
   exportState, importState, PROVIDER_META, defaultModel, testCoach, DEFAULT_STATE,
+  hostedAiReady, PRO_CONFIG, aiQuota, withDeviceSubscription,
   type AISettings, type Profile, type Provider, type Units,
 } from '../lib'
 import { useApp } from '../store'
 import { Field, Icon, Modal } from '../ui'
 
 const FREE_LINKS: Record<Provider, { url: string; label: string; steps: string[] }> = {
+  baseline: {
+    url: '',
+    label: '',
+    steps: [
+      'Included with Baseline. Free accounts get a daily allowance of hosted messages.',
+      'Pro raises the limit and routes requests to the stronger model.',
+      'Your workout data is summarised in the prompt; the proxy does not store it.',
+    ],
+  },
   offline: {
     url: '',
     label: '',
@@ -53,7 +63,7 @@ const FREE_LINKS: Record<Provider, { url: string; label: string; steps: string[]
 }
 
 export function Settings() {
-  const { state, update, toast, go } = useApp()
+  const { state, update, toast, go, isPro, openUpgrade } = useApp()
   const profile = state.profile!
   const plan = state.plan!
   const [form, setForm] = useState<Profile>({ ...profile })
@@ -129,7 +139,7 @@ export function Settings() {
     const reader = new FileReader()
     reader.onload = () => {
       try {
-        const next = importState(String(reader.result))
+        const next = withDeviceSubscription(importState(String(reader.result)))
         update(next)
         toast('Backup restored', 'blue')
       } catch (e) {
@@ -150,6 +160,38 @@ export function Settings() {
           <div className="sub">Your data, your key, your device. No account in sight.</div>
         </div>
         <span className="badge line"><Icon name="shield" size={12} /> Local-first</span>
+      </div>
+
+      {/* plan */}
+      <div className={`card pad sub-card ${isPro ? 'pro' : ''}`}>
+        <div className="row between wrap" style={{ gap: 12 }}>
+          <div>
+            <div className="eyebrow no-rule">Plan & billing</div>
+            <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400 }}>
+              {isPro ? 'Baseline Pro is active' : 'You’re on the free plan'}
+            </h3>
+            <p className="small dim" style={{ marginTop: 4, maxWidth: '64ch' }}>
+              {isPro
+                ? `${PRO_CONFIG.proDailyMessages} hosted coach messages a day, unlimited profiles and advanced analytics. ${state.subscription.variant ? `Plan: ${state.subscription.variant}.` : ''}`
+                : `Full plan and logging, the on-device coach, and ${PRO_CONFIG.freeDailyMessages} hosted AI messages a day. Pro adds the stronger model, more messages and unlimited profiles.`}
+            </p>
+          </div>
+          <div className="row" style={{ gap: 8 }}>
+            {isPro ? (
+              <>
+                <span className="badge blue"><Icon name="check" size={11} /> Pro</span>
+                <button className="btn sm" onClick={() => openUpgrade()}>Manage</button>
+              </>
+            ) : (
+              <button className="btn blue sm" onClick={() => openUpgrade()}>Go Pro <Icon name="right" size={14} /></button>
+            )}
+          </div>
+        </div>
+        <div className="sub-meta">
+          <span><Icon name="coach" size={13} /> {aiQuota(state, isPro).left} hosted messages left today</span>
+          <span><Icon name="user" size={13} /> {isPro ? 'Unlimited profiles' : `${PRO_CONFIG.freeProfiles} profile on Free`}</span>
+          <span><Icon name="shield" size={13} /> License stored on this device</span>
+        </div>
       </div>
 
       {/* profile */}
@@ -225,11 +267,12 @@ export function Settings() {
             <div className="eyebrow no-rule">AI coach</div>
             <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400 }}>Pick where the thinking happens</h3>
           </div>
-          <span className="badge blue">No server bill</span>
+          <span className="badge blue">Free allowance</span>
         </div>
         <p className="small dim" style={{ marginTop: 6, maxWidth: '72ch' }}>
-          There is no Baseline backend. The coach either runs on-device, calls a free-tier provider directly with your key,
-          or talks to a model on your own computer. Nothing is proxied through a paid service.
+          Baseline AI runs on a hosted model with your training context and is included on a daily allowance.
+          You can also use the on-device coach, paste your own free provider key, or run Ollama locally.
+          Only the hosted option touches a Baseline proxy; the other paths go straight from this device.
         </p>
 
         <div className="grid two keep" style={{ marginTop: 16 }}>
@@ -245,7 +288,7 @@ export function Settings() {
           ))}
         </div>
 
-        {ai.provider !== 'offline' && (
+        {ai.provider !== 'offline' && ai.provider !== 'baseline' && (
           <div className="grid two keep" style={{ marginTop: 14 }}>
             <Field label="Model" hint={meta.models.length ? `Suggested: ${meta.models.join(', ')}` : undefined}>
               <input className="input" value={ai.model} placeholder={defaultModel(ai.provider)}
@@ -270,7 +313,19 @@ export function Settings() {
           </div>
         )}
 
-        {ai.provider !== 'offline' && (
+        {ai.provider === 'baseline' && (
+          <div className="callout info" style={{ marginTop: 14 }}>
+            <Icon name="coach" size={16} />
+            <div>
+              <b>Hosted with your context.</b>{' '}
+              {hostedAiReady()
+                ? 'Free accounts get a daily allowance; Pro uses the stronger model and a higher limit. The proxy receives your training summary, not your password or account email.'
+                : 'Hosted AI is not connected in this build yet, so messages fall back to the on-device coach. Deploy the included Cloudflare Worker and set VITE_AI_PROXY_URL to turn it on.'}
+            </div>
+          </div>
+        )}
+
+        {ai.provider !== 'offline' && ai.provider !== 'baseline' && (
           <div style={{ marginTop: 14 }}>
             <div className="callout info">
               <Icon name="key" size={16} />
@@ -301,6 +356,18 @@ export function Settings() {
                 Ollama must run on the same computer as the app. On a phone, use the built-in coach or a free cloud key.
               </p>
             )}
+          </div>
+        )}
+
+        {ai.provider === 'baseline' && (
+          <div className="row wrap" style={{ gap: 9, marginTop: 12 }}>
+            <button className="btn sm" onClick={saveAi}>Save coach settings</button>
+            <button className="btn ghost sm" onClick={runTest} disabled={testState === 'testing' || !hostedAiReady()}>
+              {testState === 'testing' ? 'Testing…' : 'Test connection'}
+            </button>
+            {!isPro && <button className="btn ghost sm" onClick={() => openUpgrade()}>Raise my limit <Icon name="right" size={14} /></button>}
+            {testState === 'ok' && <span className="badge blue"><Icon name="check" size={11} /> {testMsg}</span>}
+            {testState === 'error' && <span className="badge" style={{ background: '#fff1f0', color: 'var(--danger)', textTransform: 'none', letterSpacing: 0, lineHeight: 1.4 }}>{testMsg.slice(0, 120)}</span>}
           </div>
         )}
         {ai.provider === 'offline' && (
@@ -363,7 +430,7 @@ export function Settings() {
           It is not medical advice, diagnosis or treatment. If you have an injury, are pregnant, or have a history of
           disordered eating, work with a qualified professional.
         </p>
-        <span className="tiny dim">v1.1.0</span>
+        <span className="tiny dim">v1.2.0</span>
       </div>
 
       {resetOpen && (

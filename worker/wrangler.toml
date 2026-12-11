@@ -1,0 +1,21 @@
+name = "baseline-ai"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+GEMINI_MODEL_FREE = "gemini-2.5-flash"
+GEMINI_MODEL_PRO = "gemini-2.5-pro"
+FREE_DAILY_LIMIT = "15"
+PRO_DAILY_LIMIT = "300"
+# Comma-separated list of allowed origins. Set this in production.
+# ALLOWED_ORIGINS = "https://mickeykera.github.io,http://localhost:5173"
+# LEMON_API = "https://api.lemonsqueezy.com/v1/licenses"
+
+# Optional: per-device / per-license daily counters. Create a KV namespace with
+# `wrangler kv namespace create AI_QUOTA` and paste the id below.
+# [[kv_namespaces]]
+# binding = "AI_QUOTA"
+# id = "REPLACE_WITH_KV_ID"
+
+# Secrets (set with `wrangler secret put ...`):
+#   GEMINI_API_KEY

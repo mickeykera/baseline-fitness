@@ -10,6 +10,12 @@ on:
       - 'release/**'
   workflow_dispatch:
 
+env:
+  VITE_LEMON_CHECKOUT_MONTHLY: ${{ vars.LEMON_CHECKOUT_MONTHLY }}
+  VITE_LEMON_CHECKOUT_ANNUAL: ${{ vars.LEMON_CHECKOUT_ANNUAL }}
+  VITE_AI_PROXY_URL: ${{ vars.AI_PROXY_URL }}
+  VITE_LICENSE_API: ${{ vars.LICENSE_API }}
+
 jobs:
   web:
     name: Web build (PWA)

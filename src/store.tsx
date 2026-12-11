@@ -3,6 +3,7 @@ import type { Account, AppState } from './lib'
 
 export type Tab = 'today' | 'train' | 'fuel' | 'progress' | 'coach' | 'account' | 'settings'
 export type Route = { name: 'landing' } | { name: 'onboarding' } | { name: 'app'; tab: Tab }
+export type BillingPlan = 'monthly' | 'annual'
 
 type Updater = AppState | ((prev: AppState) => AppState)
 
@@ -19,6 +20,14 @@ export interface Ctx {
   signOut: () => void
   updateAccount: (name: string, email: string) => string | null
   removeAccount: (id: string) => void
+  isPro: boolean
+  upgradeReason: string
+  openUpgrade: (reason?: string) => void
+  closeUpgrade: () => void
+  startCheckout: (plan: BillingPlan) => void
+  activateLicense: (key: string) => Promise<string | null>
+  refreshLicense: () => Promise<string | null>
+  clearLicense: () => void
 }
 
 export const AppCtx = createContext<Ctx | null>(null)
