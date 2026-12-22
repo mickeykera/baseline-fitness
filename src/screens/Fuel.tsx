@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { nutritionForDay, todayISO, isoAddDays, formatDate } from '../lib'
+import { nutritionForDay, waterForDay, todayISO, isoAddDays, formatDate } from '../lib'
 import { useApp } from '../store'
 import { Field, Icon, MacroBar, Modal, Ring } from '../ui'
 
@@ -25,8 +25,10 @@ export function Fuel() {
 
   const nutrition = nutritionForDay(state.foods, date)
   const dayFoods = state.foods.filter((f) => f.date === date)
+  const dayWater = waterForDay(state.water ?? [], date)
   const remainingKcal = plan.calories - nutrition.kcal
   const remainingProtein = plan.protein - nutrition.protein
+  const waterPct = plan.waterMl > 0 ? Math.min(100, Math.round((dayWater / plan.waterMl) * 100)) : 0
 
   const ideas = useMemo(() => {
     if (remainingProtein <= 0) return []
@@ -64,6 +66,24 @@ export function Fuel() {
       foods: [...s.foods, { id: `${Date.now()}`, date, ...p }],
     }))
     toast(`${p.name} added`, 'blue')
+  }
+
+  function addWater(ml: number) {
+    update((s) => ({
+      ...s,
+      water: [...(s.water ?? []), { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, date, ml }],
+    }))
+    toast(`${ml} ml logged`, 'blue')
+  }
+
+  function undoWater() {
+    update((s) => {
+      const list = s.water ?? []
+      let lastIdx = -1
+      list.forEach((w, i) => { if (w.date === date) lastIdx = i })
+      if (lastIdx < 0) return s
+      return { ...s, water: list.filter((_, i) => i !== lastIdx) }
+    })
   }
 
   return (
@@ -106,7 +126,7 @@ export function Fuel() {
         <div className="kpi-row">
           <div className="kpi"><div className="k">Maintenance</div><div className="v">{plan.tdee.toLocaleString()} <small className="tiny dim">kcal</small></div></div>
           <div className="kpi"><div className="k">Fibre</div><div className="v">{plan.fiber} <small className="tiny dim">g</small></div></div>
-          <div className="kpi"><div className="k">Water</div><div className="v">{(plan.waterMl / 1000).toFixed(1)} <small className="tiny dim">L</small></div></div>
+          <div className="kpi"><div className="k">Water</div><div className="v">{(dayWater / 1000).toFixed(1)} <small className="tiny dim">/ {(plan.waterMl / 1000).toFixed(1)} L</small></div></div>
           <div className="kpi"><div className="k">Protein / kg</div><div className="v">{(plan.protein / (state.profile?.weightKg || 1)).toFixed(1)} <small className="tiny dim">g</small></div></div>
         </div>
       </div>
@@ -150,6 +170,22 @@ export function Fuel() {
         </div>
 
         <div className="stack">
+          <div className="card pad">
+            <div className="row between" style={{ marginBottom: 8 }}>
+              <div>
+                <h3 style={{ fontWeight: 650, fontSize: 15 }}>Water</h3>
+                <div className="tiny dim">{dayWater >= plan.waterMl ? 'Target reached' : `${Math.max(0, Math.round((plan.waterMl - dayWater) / 100) / 10)} L to go`}</div>
+              </div>
+              <span className="badge line">{(dayWater / 1000).toFixed(1)} / {(plan.waterMl / 1000).toFixed(1)} L</span>
+            </div>
+            <div className="meter"><i style={{ width: `${waterPct}%`, background: 'var(--blue)' }} /></div>
+            <div className="row wrap" style={{ gap: 8, marginTop: 12 }}>
+              <button className="btn sm ghost" onClick={() => addWater(250)}><Icon name="plus" size={13} /> 250 ml</button>
+              <button className="btn sm ghost" onClick={() => addWater(500)}><Icon name="plus" size={13} /> 500 ml</button>
+              {dayWater > 0 && <button className="btn sm ghost" onClick={undoWater}>Undo</button>}
+            </div>
+          </div>
+
           <div className="card pad">
             <h3 style={{ fontWeight: 650, fontSize: 15, marginBottom: 4 }}>
               {remainingProtein > 0 ? `${Math.round(remainingProtein)} g protein to go` : 'Protein target hit'}

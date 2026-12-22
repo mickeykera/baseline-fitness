@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { PRO_CONFIG } from '../lib'
+import { loadAccountState, PRO_CONFIG } from '../lib'
 import { useApp } from '../store'
 import { Icon } from '../ui'
 
@@ -9,7 +9,10 @@ function initials(name: string): string {
 }
 
 export function Users() {
-  const { accounts, currentAccount, state, createAccount, signIn, signOut, updateAccount, removeAccount, isPro, openUpgrade } = useApp()
+  const {
+    accounts, currentAccount, state, createAccount, signIn, signOut, updateAccount, removeAccount,
+    isPro, openUpgrade, changePassword, requestSignIn,
+  } = useApp()
   const [name, setName] = useState(currentAccount?.name ?? state.profile?.name ?? '')
   const [email, setEmail] = useState(currentAccount?.email ?? '')
   const [profileError, setProfileError] = useState('')
@@ -22,6 +25,13 @@ export function Users() {
   const [addError, setAddError] = useState('')
   const [addBusy, setAddBusy] = useState(false)
 
+  const [pwOpen, setPwOpen] = useState(false)
+  const [currentPw, setCurrentPw] = useState('')
+  const [nextPw, setNextPw] = useState('')
+  const [confirmPw, setConfirmPw] = useState('')
+  const [pwError, setPwError] = useState('')
+  const [pwBusy, setPwBusy] = useState(false)
+
   const [switchId, setSwitchId] = useState<string | null>(null)
   const [switchPassword, setSwitchPassword] = useState('')
   const [switchError, setSwitchError] = useState('')
@@ -31,7 +41,19 @@ export function Users() {
     setName(currentAccount?.name ?? state.profile?.name ?? '')
     setEmail(currentAccount?.email ?? '')
     setProfileError('')
+    setPwOpen(false); setCurrentPw(''); setNextPw(''); setConfirmPw(''); setPwError('')
   }, [currentAccount?.id, currentAccount?.name, currentAccount?.email, state.profile?.name])
+
+  const profileLimitHit = !isPro && accounts.length >= PRO_CONFIG.freeProfiles
+
+  function beginAdd() {
+    setAddError('')
+    if (profileLimitHit) {
+      openUpgrade('Add unlimited profiles with Pro')
+      return
+    }
+    setAdding((v) => !v)
+  }
 
   function saveProfile(e: React.FormEvent) {
     e.preventDefault()
@@ -43,7 +65,7 @@ export function Users() {
   async function addUser(e: React.FormEvent) {
     e.preventDefault()
     setAddError('')
-    if (!isPro && accounts.length >= PRO_CONFIG.freeProfiles) {
+    if (profileLimitHit) {
       setAddError('The free plan includes one local profile. Upgrade to Pro for unlimited profiles.')
       return
     }
@@ -54,6 +76,18 @@ export function Users() {
     if (problem) { setAddError(problem); return }
     setAdding(false)
     setNewName(''); setNewEmail(''); setNewPassword(''); setNewConfirm('')
+  }
+
+  async function savePassword(e: React.FormEvent) {
+    e.preventDefault()
+    setPwError('')
+    if (nextPw !== confirmPw) { setPwError('The new passwords do not match.'); return }
+    setPwBusy(true)
+    const problem = await changePassword(currentPw, nextPw)
+    setPwBusy(false)
+    if (problem) { setPwError(problem); return }
+    setPwOpen(false)
+    setCurrentPw(''); setNextPw(''); setConfirmPw('')
   }
 
   async function switchUser(e: React.FormEvent) {
@@ -83,13 +117,7 @@ export function Users() {
           </p>
         </div>
         <div className="page-actions">
-          <button className="btn blue" onClick={() => {
-            if (!isPro && accounts.length >= PRO_CONFIG.freeProfiles) {
-              openUpgrade('Add unlimited profiles with Pro')
-              return
-            }
-            setAdding((v) => !v); setAddError('')
-          }}>
+          <button className="btn blue" onClick={beginAdd}>
             <Icon name="plus" size={16} /> Add user
           </button>
         </div>
@@ -108,6 +136,12 @@ export function Users() {
                 </div>
               </div>
 
+              <div className="account-stats">
+                <span><b>{state.sessions.length}</b> sessions</span>
+                <span><b>{state.weights.length}</b> weigh-ins</span>
+                <span><b>{state.foods.length}</b> food logs</span>
+              </div>
+
               <form onSubmit={saveProfile} style={{ marginTop: 18 }}>
                 <div className="grid two">
                   <label className="field">
@@ -120,18 +154,62 @@ export function Users() {
                   </label>
                 </div>
                 {profileError && <div className="auth-error" role="alert">{profileError}</div>}
-                <div className="row" style={{ marginTop: 4 }}>
+                <div className="row wrap" style={{ marginTop: 4 }}>
                   <button className="btn sm ink" type="submit">Save details</button>
+                  <button className="btn sm ghost" type="button" onClick={() => {
+                    setPwOpen((v) => !v); setPwError(''); setCurrentPw(''); setNextPw(''); setConfirmPw('')
+                  }}>
+                    <Icon name="key" size={14} /> {pwOpen ? 'Cancel password' : 'Change password'}
+                  </button>
                   <button className="btn sm ghost" type="button" onClick={signOut}>
                     <Icon name="left" size={15} /> Sign out
                   </button>
                 </div>
               </form>
 
+              {pwOpen && (
+                <form onSubmit={savePassword} className="password-form">
+                  <div className="eyebrow no-rule">Change password</div>
+                  <label className="field">
+                    <span className="fl">Current password</span>
+                    <input className="input" type="password" value={currentPw} onChange={(e) => { setCurrentPw(e.target.value); setPwError('') }}
+                      autoComplete="current-password" required />
+                  </label>
+                  <div className="grid two">
+                    <label className="field">
+                      <span className="fl">New password</span>
+                      <input className="input" type="password" value={nextPw} onChange={(e) => { setNextPw(e.target.value); setPwError('') }}
+                        autoComplete="new-password" minLength={6} required />
+                    </label>
+                    <label className="field">
+                      <span className="fl">Confirm new password</span>
+                      <input className="input" type="password" value={confirmPw} onChange={(e) => { setConfirmPw(e.target.value); setPwError('') }}
+                        autoComplete="new-password" minLength={6} required />
+                    </label>
+                  </div>
+                  {pwError && <div className="auth-error" role="alert">{pwError}</div>}
+                  <button className="btn sm blue" type="submit" disabled={pwBusy}>
+                    {pwBusy ? 'Saving…' : 'Save new password'}
+                  </button>
+                </form>
+              )}
+
               <p className="tiny dim" style={{ marginTop: 14, lineHeight: 1.55 }}>
                 <Icon name="lock" size={12} /> Signed in on this device. Export a JSON backup from
                 Settings before switching phones or clearing browser data.
               </p>
+
+              <div className="divider" style={{ margin: '14px 0 12px' }} />
+              <button
+                className="link-btn danger-link"
+                onClick={() => {
+                  if (window.confirm(`Delete ${currentAccount.name} and all of their local data? This cannot be undone.`)) {
+                    removeAccount(currentAccount.id)
+                  }
+                }}
+              >
+                Delete this account and its data
+              </button>
             </>
           ) : (
             <>
@@ -143,10 +221,37 @@ export function Users() {
                   <div className="tiny dim">Your data still stays on this device.</div>
                 </div>
               </div>
+              <div className="account-stats">
+                <span><b>{state.sessions.length}</b> sessions</span>
+                <span><b>{state.weights.length}</b> weigh-ins</span>
+                <span><b>{state.foods.length}</b> food logs</span>
+              </div>
               <p className="small dim" style={{ marginTop: 14, lineHeight: 1.55 }}>
-                Create a local account to protect this profile with a password and add other people
-                to the same device. Your current plan and logs move into the first account.
+                Create a local account to protect this profile with a password. Your current plan and
+                logs move into the new account.
               </p>
+              <div className="row wrap" style={{ marginTop: 14 }}>
+                {!profileLimitHit ? (
+                  <button className="btn sm blue" onClick={() => { setAdding(true); setAddError('') }}>
+                    <Icon name="plus" size={14} /> Create local account
+                  </button>
+                ) : (
+                  <>
+                    <button className="btn sm blue" onClick={requestSignIn}>
+                      Sign in to an account
+                    </button>
+                    <button className="btn sm ghost" onClick={() => openUpgrade('Add unlimited profiles with Pro')}>
+                      Go Pro for another profile
+                    </button>
+                  </>
+                )}
+              </div>
+              {profileLimitHit && (
+                <p className="tiny dim" style={{ marginTop: 10, lineHeight: 1.5 }}>
+                  This device already has {accounts.length} local profile{accounts.length === 1 ? '' : 's'} on the free plan.
+                  Sign in to it, or go Pro to add this guest profile as another account.
+                </p>
+              )}
             </>
           )}
         </div>
@@ -155,7 +260,7 @@ export function Users() {
           <div className="eyebrow no-rule">How local accounts work</div>
           <ul className="account-facts">
             <li><b>Separate data.</b> Each account has its own plan, workouts, food log and progress.</li>
-            <li><b>On this device.</b> Passwords are hashed and stored locally. There is no server, sync or password reset.</li>
+            <li><b>On this device.</b> Passwords are hashed and stored locally. There is no server or sync. You can change your password here, but a forgotten password can only be cleared by resetting the device.</li>
             <li><b>Free includes one profile.</b> Pro removes the limit and adds the stronger hosted coach.</li>
             <li><b>Back up.</b> Use Settings → Export JSON before clearing browser data or moving to a new device.</li>
           </ul>
@@ -192,8 +297,9 @@ export function Users() {
             </button>
           </div>
           <p className="tiny dim" style={{ marginBottom: 12 }}>
-            The new account starts with a blank profile and its own onboarding. You can switch back
-            with your password.
+            {currentAccount
+              ? 'The new account starts with a blank profile and its own onboarding. You can switch back with your password.'
+              : 'Your current guest plan and logs will move into the new account.'}
           </p>
           <form onSubmit={addUser}>
             <div className="grid two">
@@ -240,32 +346,38 @@ export function Users() {
             </p>
           ) : (
             <div className="account-list">
-              {otherAccounts.map((a) => (
-                <div key={a.id} className="account-row">
-                  <span className="avatar-chip">{initials(a.name)}</span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <b>{a.name}</b>
-                    <div className="tiny dim" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.email}</div>
+              {otherAccounts.map((a) => {
+                const accountData = loadAccountState(a.id)
+                return (
+                  <div key={a.id} className="account-row">
+                    <span className="avatar-chip">{initials(a.name)}</span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <b>{a.name}</b>
+                      <div className="tiny dim" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.email}</div>
+                      <div className="tiny dim" style={{ marginTop: 2 }}>
+                        {accountData.sessions.length} sessions · {accountData.weights.length} weigh-ins
+                      </div>
+                    </div>
+                    <button
+                      className="btn sm ghost"
+                      onClick={() => { setSwitchId(switchId === a.id ? null : a.id); setSwitchPassword(''); setSwitchError('') }}
+                    >
+                      {switchId === a.id ? 'Cancel' : 'Switch'}
+                    </button>
+                    <button
+                      className="icon-btn"
+                      aria-label={`Remove ${a.name}`}
+                      onClick={() => {
+                        if (window.confirm(`Remove ${a.name} and delete all of their local data? This cannot be undone.`)) {
+                          removeAccount(a.id)
+                        }
+                      }}
+                    >
+                      <Icon name="trash" size={15} />
+                    </button>
                   </div>
-                  <button
-                    className="btn sm ghost"
-                    onClick={() => { setSwitchId(switchId === a.id ? null : a.id); setSwitchPassword(''); setSwitchError('') }}
-                  >
-                    {switchId === a.id ? 'Cancel' : 'Switch'}
-                  </button>
-                  <button
-                    className="icon-btn"
-                    aria-label={`Remove ${a.name}`}
-                    onClick={() => {
-                      if (window.confirm(`Remove ${a.name} and delete all of their local data? This cannot be undone.`)) {
-                        removeAccount(a.id)
-                      }
-                    }}
-                  >
-                    <Icon name="trash" size={15} />
-                  </button>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
 

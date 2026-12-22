@@ -4,7 +4,7 @@ import {
   makeAccount, normalizeEmail, removeAccountState, saveAccountState, saveAccounts,
   saveActiveAccountId, saveState, streakOf, DEFAULT_STATE,
   subscriptionIsPro, validateLicenseKey, checkoutUrl, checkoutReady, DEFAULT_SUBSCRIPTION,
-  withDeviceSubscription, saveDeviceSubscription, PRO_CONFIG,
+  withDeviceSubscription, saveDeviceSubscription, PRO_CONFIG, resetAccountPassword,
   type Account, type AppState,
 } from './lib'
 import { AppCtx, type BillingPlan, type Route, type Tab } from './store'
@@ -60,6 +60,7 @@ export default function App() {
     return id && loadAccounts().some((a) => a.id === id) ? id : null
   })
   const [state, setState] = useState<AppState>(() => withDeviceSubscription(userId ? loadAccountState(userId) : loadState()))
+  const [guest, setGuest] = useState(false)
   const [route, setRoute] = useState<Route>(() => {
     const hasAccounts = loadAccounts().length > 0
     const active = loadActiveAccountId()
@@ -71,8 +72,8 @@ export default function App() {
 
   useEffect(() => {
     if (userId) saveAccountState(userId, state)
-    else if (!accounts.length) saveState(state)
-  }, [state, userId, accounts.length])
+    else saveState(state)
+  }, [state, userId])
 
   useEffect(() => {
     const onHash = () => {
@@ -100,6 +101,7 @@ export default function App() {
     if (!account) return 'No local account uses that email.'
     if (!(await checkPassword(account, password))) return 'That password is not right.'
     const next = withDeviceSubscription(loadAccountState(account.id))
+    setGuest(false)
     setUserId(account.id)
     saveActiveAccountId(account.id)
     setState(next)
@@ -114,10 +116,11 @@ export default function App() {
 
   const signOut = () => {
     saveActiveAccountId(null)
+    setGuest(false)
     setUserId(null)
-    setState(structuredClone(DEFAULT_STATE))
+    setState(withDeviceSubscription(loadState()))
     history.replaceState(null, '', '#/')
-    setRoute({ name: 'app', tab: 'account' })
+    setRoute({ name: 'landing' })
     toast('Signed out of this device')
   }
 
@@ -130,17 +133,19 @@ export default function App() {
       return 'The free plan includes one local profile. Upgrade to Pro for unlimited profiles.'
     }
 
-    const first = accounts.length === 0
+    // A guest creating their first local account inherits their current plan
+    // and logs, even if other accounts already exist on the device.
+    const inheritGuest = !userId
     const account = await makeAccount(name, email, password)
     const nextAccounts = [...accounts, account]
-    const initial = withDeviceSubscription(first ? state : structuredClone(DEFAULT_STATE))
+    const initial = withDeviceSubscription(inheritGuest ? state : structuredClone(DEFAULT_STATE))
 
     saveAccounts(nextAccounts)
     saveAccountState(account.id, initial)
-    // The first account inherits the guest profile; drop the unscoped copy so
-    // it is not left behind after the account is later removed.
-    if (first) saveState(structuredClone(DEFAULT_STATE))
+    // Drop the unscoped copy once it has moved into the new account.
+    if (inheritGuest) saveState(structuredClone(DEFAULT_STATE))
     saveActiveAccountId(account.id)
+    setGuest(false)
     setAccounts(nextAccounts)
     setUserId(account.id)
     setState(initial)
@@ -150,7 +155,7 @@ export default function App() {
       : { name: 'onboarding' }
     setRoute(fallback)
     history.replaceState(null, '', hashFor(fallback))
-    toast(first ? 'Local account created' : 'Account created', 'blue')
+    toast(accounts.length === 0 ? 'Local account created' : 'Account created', 'blue')
     return null
   }
 
@@ -175,13 +180,56 @@ export default function App() {
     setAccounts(next)
     if (id === userId) {
       saveActiveAccountId(null)
+      setGuest(false)
       setUserId(null)
-      setState(structuredClone(DEFAULT_STATE))
+      setState(withDeviceSubscription(loadState()))
       if (!next.length) saveState(structuredClone(DEFAULT_STATE))
       history.replaceState(null, '', '#/')
-      setRoute({ name: 'app', tab: 'account' })
+      setRoute({ name: 'landing' })
     }
     toast('Account removed')
+  }
+
+  const continueAsGuest = () => {
+    setGuest(true)
+    history.replaceState(null, '', '#/')
+    setRoute({ name: 'landing' })
+  }
+
+  const requestSignIn = () => {
+    setGuest(false)
+    setRoute({ name: 'landing' })
+  }
+
+  const resetDevice = () => {
+    try {
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith('baseline.'))
+        .forEach((k) => localStorage.removeItem(k))
+      Object.keys(sessionStorage)
+        .filter((k) => k.startsWith('baseline.'))
+        .forEach((k) => sessionStorage.removeItem(k))
+    } catch { /* ignore */ }
+    setAccounts([])
+    setUserId(null)
+    setGuest(false)
+    setState(structuredClone(DEFAULT_STATE))
+    history.replaceState(null, '', '#/')
+    setRoute({ name: 'landing' })
+    toast('This device has been reset')
+  }
+
+  const changePassword = async (current: string, next: string): Promise<string | null> => {
+    if (!currentAccount) return 'Sign in first.'
+    if (!current) return 'Enter your current password.'
+    if (!(await checkPassword(currentAccount, current))) return 'Your current password is not right.'
+    if (next.length < 6) return 'Use a new password with at least 6 characters.'
+    const updated = await resetAccountPassword(currentAccount, next)
+    const nextAccounts = accounts.map((a) => (a.id === updated.id ? updated : a))
+    saveAccounts(nextAccounts)
+    setAccounts(nextAccounts)
+    toast('Password changed', 'blue')
+    return null
   }
 
   const [upgradeOpen, setUpgradeOpen] = useState(false)
@@ -304,11 +352,12 @@ export default function App() {
   const ctx = {
     state, update, route, go, toast,
     accounts, currentAccount, createAccount, signIn, signOut, updateAccount, removeAccount,
-    isPro, upgradeReason, openUpgrade, closeUpgrade, startCheckout, activateLicense, refreshLicense, clearLicense,
+    isPro, guest, continueAsGuest, requestSignIn, resetDevice, changePassword,
+    upgradeReason, openUpgrade, closeUpgrade, startCheckout, activateLicense, refreshLicense, clearLicense,
   }
 
   let content: React.ReactNode
-  if (accounts.length > 0 && !userId) {
+  if (accounts.length > 0 && !userId && !guest) {
     content = <SignIn />
   } else if (!state.onboarded && route.name !== 'landing') {
     content = <Onboarding />
@@ -405,6 +454,10 @@ export default function App() {
               {t.label}
             </button>
           ))}
+          <button className={`mn-item ${tab === 'account' ? 'on' : ''}`} onClick={() => go({ name: 'app', tab: 'account' })}>
+            <Icon name="user" size={21} />
+            Users
+          </button>
         </nav>
       </div>
     )

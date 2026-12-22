@@ -56,9 +56,9 @@ const PERSONAS = [
 ]
 
 export function Landing() {
-  const { go, state, accounts, isPro, openUpgrade } = useApp()
+  const { go, state, accounts, isPro, openUpgrade, guest, requestSignIn } = useApp()
   const start = () => go(state.onboarded ? { name: 'app', tab: 'today' } : { name: 'onboarding' })
-  const signIn = () => go({ name: 'app', tab: 'account' })
+  const signIn = () => (accounts.length > 0 && guest ? requestSignIn() : go({ name: 'app', tab: 'account' }))
 
   return (
     <div className="landing">
@@ -75,9 +75,9 @@ export function Landing() {
             <a href="#faq">FAQ</a>
           </nav>
           <span className="spacer" />
-          {accounts.length > 0 && !isPro && (
-            <button className="btn sm ghost hide-sm" onClick={signIn}>
-              {state.onboarded ? 'Open app' : 'Sign in'}
+          {accounts.length > 0 && (
+            <button className="btn sm ghost hide-sm" onClick={guest || !state.onboarded ? signIn : () => go({ name: 'app', tab: 'today' })}>
+              {guest || !state.onboarded ? 'Sign in' : 'Open app'}
             </button>
           )}
           <button className="btn sm blue" onClick={start}>

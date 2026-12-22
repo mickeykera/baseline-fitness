@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import {
   cmToDisplay, displayToCm, displayToKg, kgToDisplay, generatePlan, todayISO,
-  exportState, importState, PROVIDER_META, defaultModel, testCoach, DEFAULT_STATE,
+  exportState, importState, PROVIDER_META, defaultModel, testCoach,
   hostedAiReady, PRO_CONFIG, aiQuota, withDeviceSubscription,
   type AISettings, type Profile, type Provider, type Units,
 } from '../lib'
@@ -63,7 +63,7 @@ const FREE_LINKS: Record<Provider, { url: string; label: string; steps: string[]
 }
 
 export function Settings() {
-  const { state, update, toast, go, isPro, openUpgrade } = useApp()
+  const { state, update, toast, isPro, openUpgrade, currentAccount, updateAccount, resetDevice } = useApp()
   const profile = state.profile!
   const plan = state.plan!
   const [form, setForm] = useState<Profile>({ ...profile })
@@ -94,6 +94,9 @@ export function Settings() {
       weightKg: Math.round(displayToKg(weight, form.units) * 10) / 10,
     }
     const nextPlan = generatePlan(next)
+    if (currentAccount && next.name.trim() && currentAccount.name !== next.name.trim()) {
+      updateAccount(next.name, currentAccount.email)
+    }
     const changedWeight = Math.abs(next.weightKg - profile.weightKg) > 0.05
     update((s) => ({
       ...s,
@@ -157,7 +160,7 @@ export function Settings() {
         <div>
           <div className="eyebrow">Settings</div>
           <h1>Own the whole stack.</h1>
-          <div className="sub">Your data, your key, your device. No account in sight.</div>
+          <div className="sub">Your data, your key, your device. No server in sight.</div>
         </div>
         <span className="badge line"><Icon name="shield" size={12} /> Local-first</span>
       </div>
@@ -395,7 +398,7 @@ export function Settings() {
           <button className="btn danger sm" onClick={() => setResetOpen(true)}>Reset app</button>
         </div>
         <div className="row between" style={{ marginTop: 14 }}>
-          <span className="tiny dim">{state.sessions.length} sessions · {state.weights.length} weigh-ins · {state.foods.length} food entries</span>
+          <span className="tiny dim">{state.sessions.length} sessions · {state.weights.length} weigh-ins · {state.foods.length} food entries · {(state.water ?? []).length} water logs</span>
           <span className="tiny dim">Storage: localStorage</span>
         </div>
       </div>
@@ -430,23 +433,22 @@ export function Settings() {
           It is not medical advice, diagnosis or treatment. If you have an injury, are pregnant, or have a history of
           disordered eating, work with a qualified professional.
         </p>
-        <span className="tiny dim">v1.2.0</span>
+        <span className="tiny dim">v1.3.0</span>
       </div>
 
       {resetOpen && (
-        <Modal title="Reset everything?" onClose={() => setResetOpen(false)}>
-          <p className="small dim">This deletes your profile, plan, sessions, weigh-ins, food log and AI settings from this device. Export a backup first if you might want it back.</p>
-          <div className="row" style={{ gap: 10, marginTop: 18 }}>
+        <Modal title="Reset this device?" onClose={() => setResetOpen(false)}>
+          <p className="small dim">
+            This deletes every local account, profile, plan, session, weigh-in, food log, water log,
+            chat and AI setting on this device. Export a backup first if you might want it back.
+            This cannot be undone.
+          </p>
+          <div className="row wrap" style={{ gap: 10, marginTop: 18 }}>
             <button className="btn ghost" onClick={() => setResetOpen(false)}>Cancel</button>
             <button className="btn" style={{ background: 'var(--danger)' }} onClick={() => {
-              localStorage.removeItem('baseline.state.v1')
-              localStorage.removeItem('baseline.draft.v1')
-              localStorage.removeItem('baseline.chat.v1')
-              update(structuredClone(DEFAULT_STATE))
               setResetOpen(false)
-              go({ name: 'landing' })
-              toast('App reset')
-            }}>Delete my data</button>
+              resetDevice()
+            }}>Delete everything</button>
           </div>
         </Modal>
       )}

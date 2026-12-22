@@ -7,23 +7,43 @@ import {
 import { useApp } from '../store'
 import { Icon, Modal } from '../ui'
 
-interface Draft {
-  date: string
-  dayIndex: number
+interface DayDraft {
   startedAt: number
   logs: ExerciseLog[]
 }
 
+interface DraftStore {
+  date: string
+  activeDay: number
+  days: Record<string, DayDraft>
+}
+
 const DRAFT_KEY = 'baseline.draft.v1'
 
-function readDraft(): Draft | null {
+function readDraftStore(): DraftStore | null {
   try {
     const raw = localStorage.getItem(DRAFT_KEY)
     if (!raw) return null
-    const d = JSON.parse(raw) as Draft
+    const d = JSON.parse(raw) as Partial<DraftStore> & { dayIndex?: number; startedAt?: number; logs?: ExerciseLog[] }
     if (d.date !== todayISO()) return null
-    return d
+    if (d.days && typeof d.activeDay === 'number') {
+      return { date: d.date, activeDay: d.activeDay, days: d.days }
+    }
+    // Migrate the original single-day draft shape.
+    if (typeof d.dayIndex === 'number' && Array.isArray(d.logs)) {
+      return {
+        date: d.date,
+        activeDay: d.dayIndex,
+        days: { [d.dayIndex]: { startedAt: d.startedAt ?? Date.now(), logs: d.logs } },
+      }
+    }
+    return null
   } catch { return null }
+}
+
+function persistDrafts(activeDay: number, days: Record<string, DayDraft>) {
+  if (Object.keys(days).length === 0) localStorage.removeItem(DRAFT_KEY)
+  else localStorage.setItem(DRAFT_KEY, JSON.stringify({ date: todayISO(), activeDay, days } satisfies DraftStore))
 }
 
 function beep() {
@@ -46,10 +66,16 @@ export function Train() {
   const { state, update, go, toast } = useApp()
   const profile = state.profile!
   const plan = state.plan!
-  const saved = readDraft()
-  const initialDay = saved?.dayIndex ?? Math.min(plan.days.length - 1, Math.max(0, Number(sessionStorage.getItem('baseline.day') ?? 0)))
+  const [saved] = useState<DraftStore | null>(() => readDraftStore())
+  const sessionDay = Number(sessionStorage.getItem('baseline.day') ?? NaN)
+  const initialDay = Number.isInteger(sessionDay) && sessionDay >= 0 && sessionDay < plan.days.length
+    ? sessionDay
+    : saved && saved.activeDay >= 0 && saved.activeDay < plan.days.length
+      ? saved.activeDay
+      : Math.min(plan.days.length - 1, Math.max(0, sessionDay || 0))
   const [dayIndex, setDayIndex] = useState(initialDay)
   const day = plan.days[dayIndex]
+  const draftsRef = useRef<Record<string, DayDraft>>(saved?.days ? { ...saved.days } : {})
 
   const buildLogs = (idx: number): ExerciseLog[] => {
     const d = plan.days[idx]
@@ -68,11 +94,9 @@ export function Train() {
     })
   }
 
-  const [logs, setLogs] = useState<ExerciseLog[]>(() => {
-    if (saved && saved.dayIndex === initialDay) return saved.logs
-    return buildLogs(initialDay)
-  })
-  const [startedAt, setStartedAt] = useState(saved?.startedAt ?? Date.now())
+  const initialSaved = saved?.days[String(initialDay)]
+  const [logs, setLogs] = useState<ExerciseLog[]>(() => initialSaved?.logs ?? buildLogs(initialDay))
+  const [startedAt, setStartedAt] = useState(initialSaved?.startedAt ?? Date.now())
   const [open, setOpen] = useState<Record<string, boolean>>(() => Object.fromEntries(plan.days[initialDay].exercises.slice(0, 2).map((e) => [e.exerciseId, true])))
   const [restEnd, setRestEnd] = useState<number | null>(null)
   const [now, setNow] = useState(Date.now())
@@ -84,9 +108,10 @@ export function Train() {
   const exMap = useMemo(() => new Map(EXERCISES.map((e) => [e.id, e])), [])
 
   useEffect(() => {
-    const d: Draft = { date: todayISO(), dayIndex, startedAt, logs }
+    const days: Record<string, DayDraft> = { ...draftsRef.current, [dayIndex]: { startedAt, logs } }
+    draftsRef.current = days
     if (saveTimer.current) window.clearTimeout(saveTimer.current)
-    saveTimer.current = window.setTimeout(() => localStorage.setItem(DRAFT_KEY, JSON.stringify(d)), 250)
+    saveTimer.current = window.setTimeout(() => persistDrafts(dayIndex, days), 250)
     return () => { if (saveTimer.current) window.clearTimeout(saveTimer.current) }
   }, [logs, dayIndex, startedAt])
 
@@ -106,9 +131,23 @@ export function Train() {
 
   function selectDay(idx: number) {
     if (idx === dayIndex) return
-    if (hasProgress) {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ date: todayISO(), dayIndex, startedAt, logs }))
-    }
+    const days: Record<string, DayDraft> = { ...draftsRef.current, [dayIndex]: { startedAt, logs } }
+    draftsRef.current = days
+    persistDrafts(idx, days)
+    const existing = days[String(idx)]
+    setDayIndex(idx)
+    setLogs(existing?.logs ?? buildLogs(idx))
+    setStartedAt(existing?.startedAt ?? Date.now())
+    setOpen(Object.fromEntries(plan.days[idx].exercises.slice(0, 2).map((e) => [e.exerciseId, true])))
+    setRestEnd(null)
+    sessionStorage.setItem('baseline.day', String(idx))
+  }
+
+  function resetDay(idx = dayIndex) {
+    const days = { ...draftsRef.current }
+    delete days[String(idx)]
+    draftsRef.current = days
+    persistDrafts(idx, days)
     setDayIndex(idx)
     setLogs(buildLogs(idx))
     setStartedAt(Date.now())
@@ -190,7 +229,12 @@ export function Train() {
       })),
     }
     update((s) => ({ ...s, sessions: [...s.sessions, session] }))
-    localStorage.removeItem(DRAFT_KEY)
+    const days = { ...draftsRef.current }
+    delete days[String(dayIndex)]
+    draftsRef.current = days
+    const nextDay = plan.days.length ? (dayIndex + 1) % plan.days.length : 0
+    persistDrafts(nextDay, days)
+    sessionStorage.setItem('baseline.day', String(nextDay))
     setFinished(session)
     setRestEnd(null)
   }
@@ -222,6 +266,16 @@ export function Train() {
           </div>
           <div className="row" style={{ justifyContent: 'center', gap: 10, marginTop: 28, flexWrap: 'wrap' }}>
             <button className="btn blue" onClick={() => go({ name: 'app', tab: 'today' })}>Back to today</button>
+            <button
+              className="btn ghost"
+              onClick={() => {
+                const nextDay = plan.days.length ? (dayIndex + 1) % plan.days.length : 0
+                setFinished(null)
+                resetDay(nextDay)
+              }}
+            >
+              Log another session
+            </button>
             <button className="btn ghost" onClick={() => { setFinished(null); go({ name: 'app', tab: 'progress' }) }}>See progress</button>
           </div>
         </div>
@@ -343,9 +397,24 @@ export function Train() {
         })}
       </div>
 
-      <div className="row between" style={{ padding: '4px 0 8px' }}>
+      <div className="row between wrap" style={{ padding: '4px 0 8px', gap: 10 }}>
         <span className="tiny dim">Session data stays on this device.</span>
-        <button className="btn blue" onClick={finish}>Finish session <Icon name="right" size={15} /></button>
+        <div className="row" style={{ gap: 8 }}>
+          {hasProgress && (
+            <button
+              className="btn ghost sm"
+              onClick={() => {
+                if (window.confirm(`Reset ${day.name}? Ticked sets for this day will be cleared.`)) {
+                  resetDay()
+                  toast('Day reset')
+                }
+              }}
+            >
+              Reset day
+            </button>
+          )}
+          <button className="btn blue" onClick={finish}>Finish session <Icon name="right" size={15} /></button>
+        </div>
       </div>
 
       {restEnd != null && (

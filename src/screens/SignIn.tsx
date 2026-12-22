@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { useApp } from '../store'
-import { Icon, Logo } from '../ui'
+import { Icon, Logo, Modal } from '../ui'
 
 export function SignIn() {
-  const { accounts, signIn } = useApp()
+  const { accounts, signIn, continueAsGuest, resetDevice } = useApp()
   const [email, setEmail] = useState(accounts[0]?.email ?? '')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [show, setShow] = useState(false)
+  const [resetOpen, setResetOpen] = useState(false)
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -85,11 +86,40 @@ export function SignIn() {
           </button>
         </form>
 
+        <div className="auth-divider"><span>or</span></div>
+
+        <button className="btn ghost block" type="button" onClick={continueAsGuest}>
+          Continue without an account
+        </button>
+
         <p className="auth-note">
           <Icon name="lock" size={13} /> Accounts are stored on this device only. There is no Baseline
-          server and no password reset. Keep a JSON backup from Settings.
+          server and no password reset — forgetting your password means resetting the device.
         </p>
+
+        <button className="link-btn auth-reset" type="button" onClick={() => setResetOpen(true)}>
+          Forgot password? Reset this device
+        </button>
       </div>
+
+      {resetOpen && (
+        <Modal title="Reset this device?" onClose={() => setResetOpen(false)}>
+          <p className="small dim">
+            This permanently deletes every local account, profile, plan, workout, food entry and
+            setting on this device. Export any backups you still need first. It cannot be undone.
+          </p>
+          <div className="row wrap" style={{ gap: 10, marginTop: 18 }}>
+            <button className="btn ghost" onClick={() => setResetOpen(false)}>Cancel</button>
+            <button
+              className="btn danger"
+              style={{ background: 'var(--danger)', color: '#ffffff' }}
+              onClick={() => { setResetOpen(false); resetDevice() }}
+            >
+              Delete everything and reset
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }

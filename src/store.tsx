@@ -21,6 +21,11 @@ export interface Ctx {
   updateAccount: (name: string, email: string) => string | null
   removeAccount: (id: string) => void
   isPro: boolean
+  guest: boolean
+  continueAsGuest: () => void
+  requestSignIn: () => void
+  resetDevice: () => void
+  changePassword: (current: string, next: string) => Promise<string | null>
   upgradeReason: string
   openUpgrade: (reason?: string) => void
   closeUpgrade: () => void

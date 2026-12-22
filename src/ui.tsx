@@ -105,15 +105,16 @@ export function Ring({ value, max, size = 132, stroke = 9, color = 'var(--navy)'
   )
 }
 
-export function MacroBar({ label, value, max, unit = 'g', color = 'var(--navy)' }: {
-  label: string; value: number; max: number; unit?: string; color?: string
+export function MacroBar({ label, value, max, unit = 'g', color = 'var(--navy)', digits = 0 }: {
+  label: string; value: number; max: number; unit?: string; color?: string; digits?: number
 }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0
+  const show = (n: number) => (digits > 0 ? n.toFixed(digits) : String(Math.round(n)))
   return (
     <div className="macro-bar">
       <div className="top">
         <b>{label}</b>
-        <span>{Math.round(value)} / {Math.round(max)} {unit}</span>
+        <span>{show(value)} / {show(max)} {unit}</span>
       </div>
       <div className="meter"><i style={{ width: `${pct}%`, background: color }} /></div>
     </div>

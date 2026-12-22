@@ -75,6 +75,7 @@ export interface FoodEntry {
   carbs: number
   fat: number
 }
+export interface WaterEntry { id: string; date: string; ml: number }
 export interface AISettings {
   provider: Provider
   apiKey: string
@@ -88,6 +89,7 @@ export interface AppState {
   sessions: Session[]
   weights: WeightEntry[]
   foods: FoodEntry[]
+  water: WaterEntry[]
   ai: AISettings
   subscription: Subscription
   aiUsage: AIUsage
@@ -149,6 +151,7 @@ export const DEFAULT_STATE: AppState = {
   sessions: [],
   weights: [],
   foods: [],
+  water: [],
   ai: DEFAULT_AI,
   subscription: DEFAULT_SUBSCRIPTION,
   aiUsage: DEFAULT_AI_USAGE,
@@ -301,6 +304,7 @@ function hydrate(parsed: Partial<AppState> | null | undefined): AppState {
   return {
     ...structuredClone(DEFAULT_STATE),
     ...(parsed || {}),
+    water: Array.isArray(parsed?.water) ? parsed.water : [],
     ai: { ...DEFAULT_AI, ...(parsed?.ai || {}) },
     subscription: { ...DEFAULT_SUBSCRIPTION, ...(parsed?.subscription || {}) },
     aiUsage: { ...DEFAULT_AI_USAGE, ...(parsed?.aiUsage || {}) },
@@ -371,6 +375,16 @@ export async function makeAccount(name: string, email: string, password: string)
 
 export async function checkPassword(account: Account, password: string): Promise<boolean> {
   return (await derivePassword(password, account.passwordSalt)) === account.passwordHash
+}
+
+/** Returns a copy of the account with a fresh salt and hash. */
+export async function resetAccountPassword(account: Account, password: string): Promise<Account> {
+  const salt = randomId()
+  return { ...account, passwordSalt: salt, passwordHash: await derivePassword(password, salt) }
+}
+
+export function waterForDay(water: WaterEntry[], date: string): number {
+  return water.reduce((total, w) => (w.date === date ? total + w.ml : total), 0)
 }
 
 export function loadAccounts(): Account[] {

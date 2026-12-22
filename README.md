@@ -1,7 +1,7 @@
 # Baseline
 
 **Live app:** <https://mickeykera.github.io/baseline-fitness/>
-**Downloads:** <https://github.com/mickeykera/baseline-fitness/releases/tag/v1.2.0>
+**Downloads:** <https://github.com/mickeykera/baseline-fitness/releases/tag/v1.3.0>
 
 An original, evidence-based fitness app — web, Android, iOS and desktop — with a hosted coach
 on a free daily allowance, an **on-device coach that always works offline**, and optional
@@ -23,15 +23,18 @@ support for your own AI key.
 - **Movement library** — 60+ exercises tagged by movement pattern and equipment, so a gym,
   a pair of dumbbells or a bodyweight-only setup all produce a real plan.
 - **Workout logger** — sets, reps, load, rest timer, exercise swaps, double-progression
-  suggestions from your previous session, session history and volume.
-- **Nutrition** — macro rings, food log, quick-add presets, remaining-protein meal ideas.
+  suggestions from your previous session, session history and volume. Each training day keeps
+  its own draft until you finish or reset it.
+- **Nutrition** — macro rings, food log, quick-add presets, remaining-protein meal ideas and a
+  daily water tracker with 250 ml / 500 ml quick-adds and undo.
 - **Progress** — bodyweight trend chart, weekly average, weigh-ins, adherence chart, sessions.
 - **Coach** — Baseline AI on a hosted model (daily allowance), a deterministic on-device
   coach that works offline, plus optional Gemini / Groq / OpenRouter / local Ollama support.
 - **Plans** — a genuinely usable free tier, with an optional Pro subscription for the stronger
   coach, unlimited profiles and advanced analytics.
-- **Local accounts** — add people to one device, sign in with a password, switch profiles and
-  keep each person’s plan, logs and progress separate.
+- **Local accounts & guest mode** — continue without an account, or add people to one device,
+  sign in with a password, change passwords, switch profiles and keep each person’s plan, logs
+  and progress separate. Users is in the desktop rail and the mobile bottom nav.
 - **Local-first** — no backend for your training data, no analytics. Export/import JSON any time.
 
 ## Plans
@@ -78,12 +81,12 @@ Every file below is produced by the GitHub Actions workflow in this repository.
 | Platform | File | Notes |
 | --- | --- | --- |
 | Web / PWA | `baseline-web.zip` | Unzip and host the folder, or run locally. Installable from Chrome/Edge/Safari. |
-| Android | `baseline-1.2.apk` | Signed release, Android 7.0+. Enable “install unknown apps”, then tap the file. |
-| Android (debug) | `baseline-1.2-debug.apk` | Same app with developer logging. |
-| iOS / iPadOS | `baseline-1.2-ios-unsigned.ipa` | Unsigned. Re-sign with AltStore/Sideloadly and a free Apple ID (7-day limit). |
-| Windows x64 | `baseline-1.2.0-windows-x64-setup.exe` | NSIS installer. Also available as `.msi`. |
-| macOS | `baseline-1.2.0-macos-universal.dmg` | Universal build for Apple silicon and Intel. |
-| Linux x64 | `baseline-1.2.0-linux-amd64.AppImage` | Portable; `chmod +x` and run. Also `.deb` and `.rpm`. |
+| Android | `baseline-1.3.apk` | Signed release, Android 7.0+. Enable “install unknown apps”, then tap the file. |
+| Android (debug) | `baseline-1.3-debug.apk` | Same app with developer logging. |
+| iOS / iPadOS | `baseline-1.3-ios-unsigned.ipa` | Unsigned. Re-sign with AltStore/Sideloadly and a free Apple ID (7-day limit). |
+| Windows x64 | `baseline-1.3.0-windows-x64-setup.exe` | NSIS installer. Also available as `.msi`. |
+| macOS | `baseline-1.3.0-macos-universal.dmg` | Universal build for Apple silicon and Intel. |
+| Linux x64 | `baseline-1.3.0-linux-amd64.AppImage` | Portable; `chmod +x` and run. Also `.deb` and `.rpm`. |
 
 Windows and macOS builds are not code-signed, so the OS shows a warning on first launch
 (SmartScreen: “More info → Run anyway”; macOS: right-click → Open). The web build and the
@@ -131,21 +134,26 @@ Offline support comes from `public/sw.js` (web only — the native shells alread
 
 ## Local accounts (sign-in)
 
-The **Users** tab adds local accounts to a shared device:
+The **Users** page (desktop rail and mobile bottom nav) adds local accounts to a shared device:
 
-- Create an account with a name, email and password. The first account adopts whatever profile
-  and logs already exist; later accounts start blank and run their own onboarding.
-- Sign out, sign in, switch account or remove an account from the same page. A password is
-  required to switch back to a protected account.
-- Each account gets its own plan, workout history, weigh-ins, food log and AI settings. The data
-  lives under a separate `localStorage` key per account.
+- Start without an account in guest mode. The guest profile persists on the device, and creating
+  a local account moves that plan and its logs into the new account.
+- Create an account with a name, email and password. If other accounts already exist on the free
+  plan, adding another profile is a Pro feature.
+- Sign out, sign in, switch account, change your password or delete an account from the same
+  page. A password is required to switch back to a protected account.
+- Each account gets its own plan, workout history, weigh-ins, food log, water log and AI
+  settings. The data lives under a separate `localStorage` key per account.
+- If you are locked out, **Forgot password? Reset this device** on the sign-in screen clears every
+  local account and all device data. **Settings → Reset app** does the same from inside the app.
 - Passwords are salted and hashed with PBKDF2-SHA-256 (120,000 iterations) before being stored.
   The plain password is never written to storage.
 
-There is no Baseline server, so there is **no sync, email verification or password reset**. If
-the browser data is cleared, the accounts are gone — export a JSON backup from
-**Settings → Export JSON** first. A local password separates profiles; it does not encrypt the
-browser store, and anyone with developer-tools access to the device can read the data.
+There is no Baseline server, so there is **no sync, email verification or remote password
+reset** — a forgotten password can only be cleared by resetting the device. If the browser data
+is cleared, the accounts are gone: export a JSON backup from **Settings → Export JSON** first. A
+local password separates profiles; it does not encrypt the browser store, and anyone with
+developer-tools access to the device can read the data.
 
 ---
 
@@ -256,10 +264,10 @@ Ready-to-install builds are in `release/`:
 
 | File | What it is |
 | --- | --- |
-| `baseline-1.2.apk` | Signed release build (smaller, recommended) |
-| `baseline-1.2-debug.apk` | Debug build with dev logging |
+| `baseline-1.3.apk` | Signed release build (smaller, recommended) |
+| `baseline-1.3-debug.apk` | Debug build with dev logging |
 
-Install with `adb install -r release/baseline-1.2.apk`, or copy the APK to the phone and tap it.
+Install with `adb install -r release/baseline-1.3.apk`, or copy the APK to the phone and tap it.
 
 ## iOS (IPA)
 

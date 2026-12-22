@@ -1,4 +1,4 @@
-import { nutritionForDay, todayISO, weekStart, isoAddDays, weekdayShort, formatDate, weightUnit, kgToDisplay, weeklySessionCount, streakOf, fmt } from '../lib'
+import { nutritionForDay, waterForDay, todayISO, weekStart, isoAddDays, weekdayShort, formatDate, weightUnit, kgToDisplay, weeklySessionCount, streakOf, fmt } from '../lib'
 import { useApp } from '../store'
 import { Icon, MacroBar, Ring } from '../ui'
 
@@ -8,6 +8,7 @@ export function Today() {
   const plan = state.plan!
   const today = todayISO()
   const nutrition = nutritionForDay(state.foods, today)
+  const dayWater = waterForDay(state.water ?? [], today)
   const ws = weekStart(today)
   const week = Array.from({ length: 7 }, (_, i) => isoAddDays(ws, i))
   const sessionsThisWeek = weeklySessionCount(state.sessions)
@@ -104,6 +105,7 @@ export function Today() {
               <MacroBar label="Protein" value={nutrition.protein} max={plan.protein} color="var(--blue)" />
               <MacroBar label="Carbs" value={nutrition.carbs} max={plan.carbs} color="var(--navy)" />
               <MacroBar label="Fat" value={nutrition.fat} max={plan.fat} color="var(--periwinkle)" />
+              <MacroBar label="Water" value={dayWater / 1000} max={plan.waterMl / 1000} unit="L" digits={1} color="var(--blue-bright)" />
             </div>
           </div>
           <div className="hint" style={{ marginTop: 14 }}>
