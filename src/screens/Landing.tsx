@@ -70,6 +70,7 @@ export function Landing() {
           <nav className="links" aria-label="Primary">
             <a href="#method">Method</a>
             <a href="#programs">Programs</a>
+            <a href="#food">Food &amp; health</a>
             <a href="#coach">Coach</a>
             <a href="#pricing">Pricing</a>
             <a href="#faq">FAQ</a>
@@ -200,6 +201,36 @@ export function Landing() {
             <div className="step">
               <h3>Log, progress, adjust</h3>
               <p>Check sets as you train. Next time the app tells you what to add. Review the weekly trend and change one thing.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="section" id="food" style={{ paddingTop: 0 }}>
+        <div className="wrap">
+          <div className="section-head">
+            <div className="eyebrow">Food &amp; health</div>
+            <h2>Log food fast. Bring your phone’s signals with you.</h2>
+            <p>
+              Nutrition and recovery are not separate apps. Baseline keeps your meals, movement and sleep
+              in one place — local-first, with a usable free food log.
+            </p>
+          </div>
+          <div className="feature-grid three">
+            <div className="feature tint">
+              <div className="fi"><Icon name="fork" size={19} /></div>
+              <h3>Search, scale, scan</h3>
+              <p>A built-in library of everyday foods with portions and fibre, custom foods you save once, and barcode lookup for packaged items.</p>
+            </div>
+            <div className="feature">
+              <div className="fi"><Icon name="bookmark" size={19} /></div>
+              <h3>Meals that repeat</h3>
+              <p>Breakfast to snacks, favourites and recents, meal templates, copy yesterday and a weekly nutrition pattern so logging takes seconds.</p>
+            </div>
+            <div className="feature dark">
+              <div className="fi"><Icon name="heart" size={19} /></div>
+              <h3>Health apps on any phone</h3>
+              <p>Sync Apple Health and Health Connect in the native apps, or import Apple Health XML, Health Connect, Samsung Health, Fitbit and Garmin files.</p>
             </div>
           </div>
         </div>
@@ -380,8 +411,8 @@ export function Landing() {
           <div className="feature-grid four">
             {[
               { icon: 'monitor', t: 'Web', d: 'Install as a PWA in Chrome, Edge or Safari. Works offline after the first load.' },
-              { icon: 'android', t: 'Android', d: 'Signed APK for Android 7+. No Play Store required.' },
-              { icon: 'apple', t: 'iPhone / iPad', d: 'Unsigned IPA for sideloading, or add to Home Screen from Safari.' },
+              { icon: 'android', t: 'Android', d: 'Signed APK for Android 8.0+ with Health Connect. No Play Store required.' },
+              { icon: 'apple', t: 'iPhone / iPad', d: 'Apple Health sync in the native build; or add to Home Screen from Safari.' },
               { icon: 'monitor', t: 'Windows / Mac', d: 'Native desktop wrapper. Small footprint, same local data.' },
             ].map((p) => (
               <div className="feature" key={p.t} style={{ minHeight: 170 }}>
@@ -415,6 +446,7 @@ export function Landing() {
               ['How does the AI work?', 'Baseline AI sends a compact training summary to a hosted proxy that calls the model. The free plan includes a daily allowance; Pro uses a stronger model and a higher limit. You can also switch to the on-device rules coach or use your own free API key.'],
               ['What do you do with my data?', 'Training and account data live in local storage on your device. A hosted AI request includes your profile, targets, split and recent logs so the answer is specific. There is no Baseline account, ad tracker or data sale.'],
               ['Do I need a gym?', 'No. Choose bodyweight or home equipment and the same movement patterns are filled with push-ups, goblet squats, dumbbell RDLs and band work.'],
+              ['Does it connect to my watch or health app?', 'Yes. The iPhone and Android builds can read Apple Health and Health Connect with your permission. On any platform you can import Apple Health XML, Health Connect/Google Takeout, Samsung Health, Fitbit or Garmin exports, or enter signals manually. Everything is parsed on your device.'],
               ['Is this Built With Science?', 'No. Baseline is an independent app in the same evidence-based category. It does not copy their branding, programmes, videos or copy. The training principles are public science; this implementation is original.'],
               ['Is this medical advice?', 'No. Baseline is an educational planning tool, not a diagnosis or treatment. If you have an injury, are pregnant, or have a medical condition, work with a qualified clinician.'],
             ].map(([q, a]) => (
@@ -449,6 +481,7 @@ export function Landing() {
             <a href="#method">Method</a>
             <a href="#pricing">Pricing</a>
             <a href="#faq">FAQ</a>
+            <a href="./privacy.html">Privacy</a>
             <a href="https://github.com/mickeykera/baseline-fitness" target="_blank" rel="noreferrer">Source <Icon name="external" size={11} /></a>
           </div>
           <small>Independent project · {new Date().getFullYear()} · Built with React, Capacitor and Tauri</small>

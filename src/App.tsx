@@ -14,6 +14,7 @@ import { Onboarding } from './screens/Onboarding'
 import { Today } from './screens/Today'
 import { Train } from './screens/Train'
 import { Fuel } from './screens/Fuel'
+import { Health } from './screens/Health'
 import { Progress } from './screens/Progress'
 import { Coach } from './screens/Coach'
 import { Settings } from './screens/Settings'
@@ -25,11 +26,12 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'today', label: 'Today', icon: 'today' },
   { id: 'train', label: 'Train', icon: 'train' },
   { id: 'fuel', label: 'Fuel', icon: 'fuel' },
+  { id: 'health', label: 'Health', icon: 'heart' },
   { id: 'progress', label: 'Progress', icon: 'progress' },
   { id: 'coach', label: 'Coach', icon: 'coach' },
 ]
 
-const VALID_TABS: Tab[] = ['today', 'train', 'fuel', 'progress', 'coach', 'account', 'settings']
+const VALID_TABS: Tab[] = ['today', 'train', 'fuel', 'health', 'progress', 'coach', 'account', 'settings']
 
 function parseHash(fallback: Route): Route {
   const h = location.hash.replace(/^#\/?/, '')
@@ -440,6 +442,7 @@ export default function App() {
             {tab === 'today' && <Today />}
             {tab === 'train' && <Train />}
             {tab === 'fuel' && <Fuel />}
+            {tab === 'health' && <Health />}
             {tab === 'progress' && <Progress />}
             {tab === 'coach' && <Coach key={currentAccount?.id ?? 'guest'} />}
             {tab === 'account' && <Users />}
@@ -454,10 +457,6 @@ export default function App() {
               {t.label}
             </button>
           ))}
-          <button className={`mn-item ${tab === 'account' ? 'on' : ''}`} onClick={() => go({ name: 'app', tab: 'account' })}>
-            <Icon name="user" size={21} />
-            Users
-          </button>
         </nav>
       </div>
     )

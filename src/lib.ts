@@ -66,6 +66,7 @@ export interface Session {
   notes?: string
 }
 export interface WeightEntry { date: string; kg: number }
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack'
 export interface FoodEntry {
   id: string
   date: string
@@ -74,8 +75,58 @@ export interface FoodEntry {
   protein: number
   carbs: number
   fat: number
+  fiber?: number
+  meal?: MealSlot
+  serving?: string
+  qty?: number
+  source?: 'manual' | 'preset' | 'library' | 'custom' | 'meal' | 'barcode' | 'health'
+  externalId?: string
 }
 export interface WaterEntry { id: string; date: string; ml: number }
+export interface CustomFood {
+  id: string
+  name: string
+  brand?: string
+  serving: string
+  kcal: number
+  protein: number
+  carbs: number
+  fat: number
+  fiber: number
+  favorite?: boolean
+  createdAt: string
+}
+export interface MealTemplateItem {
+  meal?: MealSlot
+  name: string
+  kcal: number
+  protein: number
+  carbs: number
+  fat: number
+  fiber?: number
+}
+export interface MealTemplate {
+  id: string
+  name: string
+  meal?: MealSlot
+  items: MealTemplateItem[]
+  createdAt: string
+}
+export interface HealthDay {
+  date: string
+  steps?: number
+  activeKcal?: number
+  sleepMin?: number
+  restingHr?: number
+  workoutMin?: number
+  source?: string
+}
+export interface HealthSettings {
+  provider: '' | 'health-connect' | 'healthkit' | 'file' | 'sample'
+  lastSyncAt: string | null
+  lastSource: string
+  importNutrition: boolean
+}
 export interface AISettings {
   provider: Provider
   apiKey: string
@@ -90,6 +141,11 @@ export interface AppState {
   weights: WeightEntry[]
   foods: FoodEntry[]
   water: WaterEntry[]
+  customFoods: CustomFood[]
+  foodFavorites: string[]
+  mealTemplates: MealTemplate[]
+  healthDays: HealthDay[]
+  health: HealthSettings
   ai: AISettings
   subscription: Subscription
   aiUsage: AIUsage
@@ -143,6 +199,13 @@ export const DEFAULT_SUBSCRIPTION: Subscription = {
 
 export const DEFAULT_AI_USAGE: AIUsage = { date: '', hosted: 0 }
 
+export const DEFAULT_HEALTH_SETTINGS: HealthSettings = {
+  provider: '',
+  lastSyncAt: null,
+  lastSource: '',
+  importNutrition: true,
+}
+
 export const DEFAULT_STATE: AppState = {
   version: 1,
   onboarded: false,
@@ -152,6 +215,11 @@ export const DEFAULT_STATE: AppState = {
   weights: [],
   foods: [],
   water: [],
+  customFoods: [],
+  foodFavorites: [],
+  mealTemplates: [],
+  healthDays: [],
+  health: DEFAULT_HEALTH_SETTINGS,
   ai: DEFAULT_AI,
   subscription: DEFAULT_SUBSCRIPTION,
   aiUsage: DEFAULT_AI_USAGE,
@@ -301,10 +369,22 @@ export function withDeviceSubscription(state: AppState): AppState {
 }
 
 function hydrate(parsed: Partial<AppState> | null | undefined): AppState {
+  const foods = Array.isArray(parsed?.foods)
+    ? parsed.foods.map((f) => (f.meal ? f : { ...f, meal: 'lunch' as MealSlot }))
+    : []
+  const healthDays = Array.isArray(parsed?.healthDays)
+    ? parsed.healthDays.filter((d) => d && typeof d.date === 'string')
+    : []
   return {
     ...structuredClone(DEFAULT_STATE),
     ...(parsed || {}),
+    foods,
     water: Array.isArray(parsed?.water) ? parsed.water : [],
+    customFoods: Array.isArray(parsed?.customFoods) ? parsed.customFoods : [],
+    foodFavorites: Array.isArray(parsed?.foodFavorites) ? parsed.foodFavorites : [],
+    mealTemplates: Array.isArray(parsed?.mealTemplates) ? parsed.mealTemplates : [],
+    healthDays,
+    health: { ...DEFAULT_HEALTH_SETTINGS, ...(parsed?.health || {}) },
     ai: { ...DEFAULT_AI, ...(parsed?.ai || {}) },
     subscription: { ...DEFAULT_SUBSCRIPTION, ...(parsed?.subscription || {}) },
     aiUsage: { ...DEFAULT_AI_USAGE, ...(parsed?.aiUsage || {}) },
@@ -582,9 +662,43 @@ export function nutritionForDay(foods: FoodEntry[], date: string) {
       protein: a.protein + f.protein,
       carbs: a.carbs + f.carbs,
       fat: a.fat + f.fat,
+      fiber: a.fiber + (f.fiber ?? 0),
     }),
-    { kcal: 0, protein: 0, carbs: 0, fat: 0 },
+    { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 },
   )
+}
+
+export function healthForDay(days: HealthDay[], date: string): HealthDay | null {
+  return days.find((d) => d.date === date) ?? null
+}
+
+export interface HealthSummary {
+  days: number
+  avgSteps: number | null
+  avgSleepMin: number | null
+  avgRestingHr: number | null
+  avgActiveKcal: number | null
+  avgWorkoutMin: number | null
+  totalSteps: number
+}
+
+/** Averages over the trailing window ending today (or the latest data date). */
+export function healthSummary(days: HealthDay[], window = 7, endDate = todayISO()): HealthSummary {
+  const start = isoAddDays(endDate, -(window - 1))
+  const rows = days.filter((d) => d.date >= start && d.date <= endDate)
+  const avg = (pick: (d: HealthDay) => number | undefined): number | null => {
+    const vals = rows.map(pick).filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
+    return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null
+  }
+  return {
+    days: rows.length,
+    avgSteps: avg((d) => d.steps),
+    avgSleepMin: avg((d) => d.sleepMin),
+    avgRestingHr: avg((d) => d.restingHr),
+    avgActiveKcal: avg((d) => d.activeKcal),
+    avgWorkoutMin: avg((d) => d.workoutMin),
+    totalSteps: rows.reduce((n, d) => n + (d.steps ?? 0), 0),
+  }
 }
 
 /* ----------------------------------------------------------------- helpers */
@@ -733,7 +847,13 @@ export function defaultModel(p: Provider): string {
   return PROVIDER_META[p].models[0] ?? ''
 }
 
-export function buildSystemPrompt(profile: Profile, plan: Plan, sessions: Session[], foods: FoodEntry[]): string {
+export function buildSystemPrompt(
+  profile: Profile,
+  plan: Plan,
+  sessions: Session[],
+  foods: FoodEntry[],
+  healthDays: HealthDay[] = [],
+): string {
   const recent = sessions.slice(-5).map((s) => {
     const sets = s.exercises.map((e) => {
       const done = e.sets.filter((x) => x.done)
@@ -745,6 +865,11 @@ export function buildSystemPrompt(profile: Profile, plan: Plan, sessions: Sessio
   const today = nutritionForDay(foods, todayISO())
   const dates = [...new Set(sessions.map((s) => s.date))]
   const week = dates.filter((d) => d >= weekStart(todayISO())).length
+  const health = healthSummary(healthDays, 7)
+  const healthLine = health.days
+    ? `\nHEALTH DATA (last 7 days from phone health apps)
+${health.avgSteps != null ? `Average steps: ${Math.round(health.avgSteps)}/day. ` : ''}${health.avgSleepMin != null ? `Average sleep: ${(health.avgSleepMin / 60).toFixed(1)} h/night. ` : ''}${health.avgRestingHr != null ? `Resting HR: ${Math.round(health.avgRestingHr)} bpm. ` : ''}${health.avgActiveKcal != null ? `Active energy: ${Math.round(health.avgActiveKcal)} kcal/day. ` : ''}${health.avgWorkoutMin != null ? `Workout minutes: ${Math.round(health.avgWorkoutMin)}/day.` : ''}`
+    : ''
 
   return `You are Baseline Coach, an evidence-based strength, physique and nutrition coach.
 You are direct, specific and practical. You are not a doctor or dietitian; flag pain, injury, pregnancy, eating disorders or medical conditions and tell the person to see a qualified professional.
@@ -757,7 +882,7 @@ Name: ${profile.name || 'Athlete'}; sex ${profile.sex}; age ${profile.age}; ${pr
 
 CURRENT TARGETS
 ${plan.calories} kcal, ${plan.protein} g protein, ${plan.carbs} g carbs, ${plan.fat} g fat, ${plan.fiber} g fibre, ${plan.waterMl} ml water. Estimated BMR ${plan.bmr} kcal, TDEE ${plan.tdee} kcal.
-Today so far: ${today.kcal} kcal, ${today.protein} g protein, ${today.carbs} g carbs, ${today.fat} g fat. Remaining: ${Math.max(0, plan.calories - today.kcal)} kcal, ${Math.max(0, plan.protein - today.protein)} g protein.
+Today so far: ${today.kcal} kcal, ${today.protein} g protein, ${today.carbs} g carbs, ${today.fat} g fat, ${today.fiber.toFixed(0)} g fibre. Remaining: ${Math.max(0, plan.calories - today.kcal)} kcal, ${Math.max(0, plan.protein - today.protein)} g protein.${healthLine}
 
 TRAINING PLAN (${plan.days.length} days)
 ${plan.days.map((d) => `${d.name} — ${d.exercises.map((e) => `${exerciseName(e.exerciseId)} ${e.sets}×${e.repMin}–${e.repMax}`).join('; ')}`).join('\n')}
@@ -769,11 +894,24 @@ RECENT LOGS
 ${recent}`
 }
 
-function offlineAnswer(qRaw: string, profile: Profile, plan: Plan, sessions: Session[], foods: FoodEntry[]): string {
+function offlineAnswer(
+  qRaw: string,
+  profile: Profile,
+  plan: Plan,
+  sessions: Session[],
+  foods: FoodEntry[],
+  healthDays: HealthDay[] = [],
+): string {
   const q = qRaw.toLowerCase()
   const today = nutritionForDay(foods, todayISO())
   const remainingProtein = Math.max(0, Math.round(plan.protein - today.protein))
   const remainingKcal = Math.max(0, Math.round(plan.calories - today.kcal))
+  const health = healthSummary(healthDays, 7)
+  const healthLine = health.avgSteps != null
+    ? ` Your health sync shows an average of ${Math.round(health.avgSteps).toLocaleString()} steps/day over the last 7 days.`
+    : health.avgSleepMin != null
+      ? ` Your health sync shows an average of ${(health.avgSleepMin / 60).toFixed(1)} hours of sleep.`
+      : ''
   const ws = weekStart(todayISO())
   const thisWeek = sessions.filter((s) => s.date >= ws)
   const last = sessions[sessions.length - 1]
@@ -788,7 +926,7 @@ function offlineAnswer(qRaw: string, profile: Profile, plan: Plan, sessions: Ses
     return `Soreness is not a scorecard${name}. If it's mild and symmetrical, train — a warm-up usually reduces it. If it's sharp, one-sided, or changes your movement, back off and get it looked at.\n\nFor the next session: keep the same load, reduce sets by ~30%, and prioritise sleep and ${plan.protein} g protein/day. Persistent soreness despite easy weeks can mean your weekly volume jumped too fast — aim for roughly 10–20 hard sets per muscle per week.`
   }
   if (has('cardio', 'steps', 'walk', 'running', 'run ')) {
-    return `For ${GOAL_META[profile.goal].label.toLowerCase()}, cardio is a tool — not the whole plan.\n\nStart with 7,000–9,000 steps/day. Keep 2–3 easy Zone 2 sessions of 25–40 minutes, and put hard intervals on non-leg days or after lifting. Walking is the most fatigue-efficient option because it barely touches recovery. Your strength plan has ${plan.days.length} lifting days; don't add so much cardio that your lifts stall.`
+    return `For ${GOAL_META[profile.goal].label.toLowerCase()}, cardio is a tool — not the whole plan.${healthLine}\n\nStart with 7,000–9,000 steps/day. Keep 2–3 easy Zone 2 sessions of 25–40 minutes, and put hard intervals on non-leg days or after lifting. Walking is the most fatigue-efficient option because it barely touches recovery. Your strength plan has ${plan.days.length} lifting days; don't add so much cardio that your lifts stall.`
   }
   if (has('protein', 'how much protein')) {
     return `You're targeting ${plan.protein} g of protein per day (about ${(plan.protein / profile.weightKg).toFixed(1)} g/kg). That's solidly in the evidence-supported range for ${GOAL_META[profile.goal].label.toLowerCase()}.\n\nSpread it over 3–4 meals of ~${Math.round(plan.protein / 4)} g. Easy anchors: Greek yogurt (~10 g/100 g), chicken (~25 g/100 g), eggs (~6 g each), tofu (~12 g/100 g), whey (~24 g/scoop). You have ${remainingProtein} g left today.`
@@ -935,11 +1073,12 @@ export async function askCoach(
   foods: FoodEntry[],
   ai: AISettings,
   subscription?: Subscription,
+  healthDays: HealthDay[] = [],
 ): Promise<string> {
   const question = history[history.length - 1]?.content ?? ''
   if (ai.provider === 'offline') {
     await new Promise((r) => setTimeout(r, 350))
-    return offlineAnswer(question, profile, plan, sessions, foods)
+    return offlineAnswer(question, profile, plan, sessions, foods, healthDays)
   }
 
   if (ai.provider === 'baseline') {
@@ -947,10 +1086,10 @@ export async function askCoach(
     // engine rather than failing the first conversation.
     if (!hostedAiReady()) {
       await new Promise((r) => setTimeout(r, 350))
-      return offlineAnswer(question, profile, plan, sessions, foods)
+      return offlineAnswer(question, profile, plan, sessions, foods, healthDays)
     }
     const pro = subscriptionIsPro(subscription)
-    const system = buildSystemPrompt(profile, plan, sessions, foods)
+    const system = buildSystemPrompt(profile, plan, sessions, foods, healthDays)
     const msgs = history.slice(-12).map((m) => ({ role: m.role, content: m.content }))
     const res = await fetch(`${PRO_CONFIG.aiProxy}/chat`, {
       method: 'POST',
@@ -981,7 +1120,7 @@ export async function askCoach(
     return text
   }
 
-  const system = buildSystemPrompt(profile, plan, sessions, foods)
+  const system = buildSystemPrompt(profile, plan, sessions, foods, healthDays)
   const model = ai.model || defaultModel(ai.provider)
   const msgs = history.slice(-10)
 

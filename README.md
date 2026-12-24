@@ -1,7 +1,7 @@
 # Baseline
 
 **Live app:** <https://mickeykera.github.io/baseline-fitness/>
-**Downloads:** <https://github.com/mickeykera/baseline-fitness/releases/tag/v1.3.0>
+**Downloads:** <https://github.com/mickeykera/baseline-fitness/releases/tag/v1.4.0>
 
 An original, evidence-based fitness app — web, Android, iOS and desktop — with a hosted coach
 on a free daily allowance, an **on-device coach that always works offline**, and optional
@@ -25,16 +25,25 @@ support for your own AI key.
 - **Workout logger** — sets, reps, load, rest timer, exercise swaps, double-progression
   suggestions from your previous session, session history and volume. Each training day keeps
   its own draft until you finish or reset it.
-- **Nutrition** — macro rings, food log, quick-add presets, remaining-protein meal ideas and a
+- **Nutrition** — macro rings with fibre, meal-slot food log (breakfast, lunch, dinner, snacks),
+  a searchable library of ~140 everyday foods with portion scaling, custom foods, favourites and
+  recents, barcode lookup through Open Food Facts with optional camera scanning, meal ideas that
+  fit your remaining calories, meal templates, copy-yesterday, weekly nutrition insights and a
   daily water tracker with 250 ml / 500 ml quick-adds and undo.
-- **Progress** — bodyweight trend chart, weekly average, weigh-ins, adherence chart, sessions.
+- **Health integrations** — local-first sync with Apple Health (HealthKit) and Android Health
+  Connect inside the native apps, plus universal file imports (Apple Health `export.xml`, Health
+  Connect / Google Takeout, Samsung Health, Fitbit and Garmin CSV/JSON), manual day entry and
+  sample data for web/desktop/testing. Steps, active energy, workouts, sleep, resting heart rate
+  and weight feed cards on Today and Progress and are available to the coach.
+- **Progress** — bodyweight trend chart, weekly average, weigh-ins, adherence chart, sessions and
+  a recovery/output summary from connected health signals.
 - **Coach** — Baseline AI on a hosted model (daily allowance), a deterministic on-device
   coach that works offline, plus optional Gemini / Groq / OpenRouter / local Ollama support.
 - **Plans** — a genuinely usable free tier, with an optional Pro subscription for the stronger
   coach, unlimited profiles and advanced analytics.
 - **Local accounts & guest mode** — continue without an account, or add people to one device,
   sign in with a password, change passwords, switch profiles and keep each person’s plan, logs
-  and progress separate. Users is in the desktop rail and the mobile bottom nav.
+  and progress separate. Users is in the desktop rail and the mobile topbar avatar.
 - **Local-first** — no backend for your training data, no analytics. Export/import JSON any time.
 
 ## Plans
@@ -81,12 +90,12 @@ Every file below is produced by the GitHub Actions workflow in this repository.
 | Platform | File | Notes |
 | --- | --- | --- |
 | Web / PWA | `baseline-web.zip` | Unzip and host the folder, or run locally. Installable from Chrome/Edge/Safari. |
-| Android | `baseline-1.3.apk` | Signed release, Android 7.0+. Enable “install unknown apps”, then tap the file. |
-| Android (debug) | `baseline-1.3-debug.apk` | Same app with developer logging. |
-| iOS / iPadOS | `baseline-1.3-ios-unsigned.ipa` | Unsigned. Re-sign with AltStore/Sideloadly and a free Apple ID (7-day limit). |
-| Windows x64 | `baseline-1.3.0-windows-x64-setup.exe` | NSIS installer. Also available as `.msi`. |
-| macOS | `baseline-1.3.0-macos-universal.dmg` | Universal build for Apple silicon and Intel. |
-| Linux x64 | `baseline-1.3.0-linux-amd64.AppImage` | Portable; `chmod +x` and run. Also `.deb` and `.rpm`. |
+| Android | `baseline-1.4.apk` | Signed release, Android 8.0+ (with Health Connect). Enable “install unknown apps”, then tap the file. |
+| Android (debug) | `baseline-1.4-debug.apk` | Same app with developer logging. |
+| iOS / iPadOS | `baseline-1.4-ios-unsigned.ipa` | Unsigned. Re-sign with AltStore/Sideloadly and a free Apple ID (7-day limit). |
+| Windows x64 | `baseline-1.4.0-windows-x64-setup.exe` | NSIS installer. Also available as `.msi`. |
+| macOS | `baseline-1.4.0-macos-universal.dmg` | Universal build for Apple silicon and Intel. |
+| Linux x64 | `baseline-1.4.0-linux-amd64.AppImage` | Portable; `chmod +x` and run. Also `.deb` and `.rpm`. |
 
 Windows and macOS builds are not code-signed, so the OS shows a warning on first launch
 (SmartScreen: “More info → Run anyway”; macOS: right-click → Open). The web build and the
@@ -134,7 +143,7 @@ Offline support comes from `public/sw.js` (web only — the native shells alread
 
 ## Local accounts (sign-in)
 
-The **Users** page (desktop rail and mobile bottom nav) adds local accounts to a shared device:
+The **Users** page (desktop rail and mobile topbar avatar) adds local accounts to a shared device:
 
 - Start without an account in guest mode. The guest profile persists on the device, and creating
   a local account moves that plan and its logs into the new account.
@@ -142,8 +151,9 @@ The **Users** page (desktop rail and mobile bottom nav) adds local accounts to a
   plan, adding another profile is a Pro feature.
 - Sign out, sign in, switch account, change your password or delete an account from the same
   page. A password is required to switch back to a protected account.
-- Each account gets its own plan, workout history, weigh-ins, food log, water log and AI
-  settings. The data lives under a separate `localStorage` key per account.
+- Each account gets its own plan, workout history, weigh-ins, food log, custom foods, meal
+  templates, water log, health data and AI settings. The data lives under a separate
+  `localStorage` key per account.
 - If you are locked out, **Forgot password? Reset this device** on the sign-in screen clears every
   local account and all device data. **Settings → Reset app** does the same from inside the app.
 - Passwords are salted and hashed with PBKDF2-SHA-256 (120,000 iterations) before being stored.
@@ -264,10 +274,24 @@ Ready-to-install builds are in `release/`:
 
 | File | What it is |
 | --- | --- |
-| `baseline-1.3.apk` | Signed release build (smaller, recommended) |
-| `baseline-1.3-debug.apk` | Debug build with dev logging |
+| `baseline-1.4.apk` | Signed release build (smaller, recommended) |
+| `baseline-1.4-debug.apk` | Debug build with dev logging |
 
-Install with `adb install -r release/baseline-1.3.apk`, or copy the APK to the phone and tap it.
+Install with `adb install -r release/baseline-1.4.apk`, or copy the APK to the phone and tap it.
+
+### Health Connect on Android
+
+The Android manifest requests only the Health Connect permissions Baseline uses: `READ_STEPS`,
+`READ_ACTIVE_CALORIES_BURNED`, `READ_EXERCISE`, `READ_WEIGHT` and `READ_NUTRITION`. Other
+permissions declared by `capacitor-health` are removed with `tools:node="remove"`. The
+`PermissionsRationaleActivity` and Android 14 `ViewPermissionUsageActivity` alias point to the
+hosted privacy page (`https://mickeykera.github.io/baseline-fitness/privacy.html`); update
+`privacy_policy_url` in `android/app/src/main/res/values/strings.xml` if you self-host.
+
+Health Connect must be installed and available on the device. If it is missing, the app explains
+that and still accepts export files or manual entries. Native `capacitor-health` sync covers
+steps, active calories, workouts, weight and nutrition; **sleep and resting heart rate are not
+exposed by the plugin** and come from file imports or manual entry.
 
 ## iOS (IPA)
 
@@ -289,6 +313,28 @@ Options, cheapest first:
 
 The included CI produces an **unsigned** `.ipa` with `CODE_SIGNING_ALLOWED=NO`; it will not
 install on its own without a signing step (AltStore/Sideloadly handles that with your Apple ID).
+
+### Apple Health on iOS
+
+The Xcode project includes `ios/App/App/App.entitlements` with the HealthKit entitlement and
+`NSHealthShareUsageDescription` / `NSHealthUpdateUsageDescription` in `Info.plist`. To distribute
+through TestFlight or the App Store, enable HealthKit for the App ID in the Apple Developer portal
+and use a provisioning profile with the HealthKit capability. The simulator can show the Health
+UI, but real data needs a physical device plus the export-file path as a fallback.
+
+### Importing health data from other phones
+
+Open **Health → Import guide** or tap **Import export file**:
+
+- **Apple Health:** Health app → profile → Export All Health Data → unzip → choose `export.xml`.
+- **Health Connect / Google Takeout:** export CSV or JSON from Health Connect or Takeout.
+- **Samsung Health:** Settings → Download personal data → choose the CSV or JSON file.
+- **Fitbit / Garmin:** account data export → CSV or JSON with one row per day.
+
+Files are parsed locally and never uploaded. Expected columns include a date/start time plus any
+of steps, active calories, sleep minutes/hours, resting heart rate, workout/exercise minutes and
+weight. Sleep and resting HR from files, manual entry, and the built-in sample data all work on
+web, desktop and simulators.
 
 ## Windows / macOS / Linux (desktop)
 
@@ -342,16 +388,19 @@ as a downloadable artifact, and the same files are mirrored in `release/`.
 src/
   App.tsx              route + app shell (rail, mobile tabs)
   store.tsx            React context
-  lib.ts               types, plan generator, nutrition, accounts, storage, AI providers
+  lib.ts               types, plan generator, nutrition, health helpers, accounts, storage, AI providers
   data.ts              exercise library, splits, goal-aware slots and exercise order
+  foods.ts             built-in food library, meal ideas, scaling and Open Food Facts lookup
+  health.ts            native health bridge, file parsers, sample/manual data, merging
   ui.tsx               icons, rings, modal, toasts
   screens/
     Landing.tsx        marketing page
     Onboarding.tsx     3-step quiz + plan reveal
     Today.tsx          next session, targets, week consistency
     Train.tsx          workout logger, rest timer, swaps, progression
-    Fuel.tsx           macro tracking and food log
-    Progress.tsx       weight chart, adherence, session history
+    Fuel.tsx           meals, food library/custom/barcode, templates, nutrition insights, water
+    Health.tsx         Apple Health / Health Connect sync, file imports, charts, manual entry
+    Progress.tsx       weight chart, adherence, session history, recovery summary
     Coach.tsx          chat UI + provider status
     Users.tsx          local accounts, add/switch/remove people
     SignIn.tsx         device sign-in screen
@@ -362,7 +411,7 @@ scripts/
   plan-check.mjs       asserts goals produce different plans and safe equipment picks
 worker/                Cloudflare Worker for Baseline AI and license checks
 public/
-  manifest.webmanifest, sw.js, icons
+  manifest.webmanifest, sw.js, privacy.html, icons
 android/               Capacitor Android project
 ios/                   Capacitor iOS project (build on macOS)
 src-tauri/             Tauri desktop shell
@@ -371,13 +420,17 @@ src-tauri/             Tauri desktop shell
 
 ## Data & privacy
 
-- Profile, sessions, weigh-ins, food, chat and local accounts live in the device’s `localStorage`.
+- Profile, sessions, weigh-ins, food, custom foods, meal templates, health data, chat and local
+  accounts live in the device’s `localStorage`.
 - Pro status is also device-local: a validated Lemon Squeezy license key is stored on that device.
 - No backend for training data, no analytics, no third-party scripts. Account passwords are
   salted and hashed locally; they are never sent anywhere.
 - Hosted AI requests include your profile, targets, split and recent logs so the answer is
   specific. The worker does not store prompts; with KV enabled it stores only daily counters
   keyed by a hash. Your own provider key sends requests from the device.
+- Health data is read only when you sync or import, and is never uploaded by Baseline. The
+  hosted AI request can include recent health averages so the coach can connect sleep and steps
+  to training. Barcode lookups send only the barcode number to Open Food Facts.
 - Back up from **Settings → Export JSON** before clearing browser data or switching phones.
 
 ## Customising
@@ -395,6 +448,10 @@ src-tauri/             Tauri desktop shell
 ## Limitations
 
 - Calorie and macro numbers are estimates; the weekly trend is the feedback loop.
+- Native health sync requires the Baseline Android/iOS build and a granted Health Connect or
+  Apple Health permission. Sleep and resting heart rate are not available through the native
+  plugin and need a file import or manual entry. Importers recognise common export layouts but
+  cannot cover every regional or third-party export variant.
 - Plans are generated templates, not a replacement for a coach who can see you move.
 - The on-device coach is not a general-purpose LLM. Baseline AI or your own key gives
   open-ended chat.

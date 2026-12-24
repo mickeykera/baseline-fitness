@@ -23,6 +23,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Baseline reads steps, active energy, workouts, body weight, nutrition, resting heart rate and sleep from Apple Health to show them next to your training and food log. Health data stays on this device.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Baseline only reads Apple Health data. It does not write workouts or other health records to Apple Health.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Baseline can connect to a language model running on your own computer (Ollama). Nothing is sent to a Baseline server.</string>
 	<key>CFBundleShortVersionString</key>

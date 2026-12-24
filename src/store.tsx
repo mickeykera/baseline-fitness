@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { Account, AppState } from './lib'
 
-export type Tab = 'today' | 'train' | 'fuel' | 'progress' | 'coach' | 'account' | 'settings'
+export type Tab = 'today' | 'train' | 'fuel' | 'health' | 'progress' | 'coach' | 'account' | 'settings'
 export type Route = { name: 'landing' } | { name: 'onboarding' } | { name: 'app'; tab: Tab }
 export type BillingPlan = 'monthly' | 'annual'
 

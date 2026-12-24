@@ -4,4 +4,5 @@
     <string name="title_activity_main">Baseline</string>
     <string name="package_name">app.baseline.fitness</string>
     <string name="custom_url_scheme">app.baseline.fitness</string>
+    <string name="privacy_policy_url">https://mickeykera.github.io/baseline-fitness/privacy.html</string>
 </resources>

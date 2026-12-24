@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy — Baseline</title>
+  <meta name="description" content="How Baseline handles training, nutrition and health data. Local-first by default." />
+  <style>
+    :root { --ink:#081a38; --navy:#0a2247; --muted:#5b6f8e; --line:#dfe8f5; --blue:#0b63ff; --soft:#eef4ff; --paper:#fff; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--paper); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; font-size:15px; line-height:1.65; }
+    a { color:inherit; }
+    .wrap { width:min(760px, 100% - 36px); margin:0 auto; }
+    header { border-bottom:1px solid var(--line); }
+    .bar { display:flex; align-items:center; justify-content:space-between; gap:16px; height:64px; }
+    .brand { display:flex; align-items:center; gap:10px; text-decoration:none; font-weight:700; }
+    .mark { width:30px; height:30px; border-radius:9px; background:var(--ink); color:#79adff; display:grid; place-items:center; font-family:Georgia,serif; font-size:19px; }
+    .back { font-size:13px; color:var(--muted); text-decoration:none; }
+    .back:hover { color:var(--ink); }
+    main { padding:42px 0 64px; }
+    h1 { font-family:Georgia,"Times New Roman",serif; font-weight:400; font-size:clamp(34px,6vw,52px); line-height:1; letter-spacing:-0.03em; margin:0; }
+    .lede { color:var(--muted); font-size:16px; margin-top:14px; max-width:62ch; }
+    .updated { display:inline-block; margin-top:16px; font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--muted); background:var(--soft); padding:6px 10px; border-radius:999px; }
+    h2 { font-family:Georgia,"Times New Roman",serif; font-weight:400; font-size:25px; letter-spacing:-0.015em; margin:34px 0 8px; }
+    p, li { color:#1c3a65; }
+    ul { padding-left:20px; margin:8px 0; display:grid; gap:6px; }
+    .card { border:1px solid var(--line); border-radius:16px; padding:18px 20px; background:var(--soft); margin-top:20px; }
+    .card p { margin:0; color:var(--ink); }
+    code { background:var(--soft); padding:1px 5px; border-radius:5px; font-size:13px; }
+    footer { border-top:1px solid var(--line); padding:22px 0 34px; color:var(--muted); font-size:12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="./"><span class="mark">B</span> Baseline</a>
+      <a class="back" href="./">← Back to the app</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <h1>Privacy, without the fine print.</h1>
+    <p class="lede">Baseline is local-first. Your training plan, workouts, food log, health data and local accounts live on your own device.</p>
+    <span class="updated">Last updated December 2026</span>
+
+    <div class="card">
+      <p><strong>The short version:</strong> Baseline has no user accounts on a server, no analytics and no advertising trackers. We do not sell or share your data. You can export or delete everything from Settings.</p>
+    </div>
+
+    <h2>What stays on your device</h2>
+    <ul>
+      <li>Profile, goals, generated plan and workout history.</li>
+      <li>Food log, custom foods, meal templates, favourite foods and water log.</li>
+      <li>Weigh-ins, body measurements and progress charts.</li>
+      <li>Health signals you sync or import — steps, active energy, workouts, sleep, resting heart rate, weight and nutrition.</li>
+      <li>Local profile names, email addresses and salted PBKDF2 password hashes.</li>
+      <li>Your AI provider choice, API key (if you add one), chat history and subscription license key.</li>
+    </ul>
+    <p>This data is stored in your browser or app <code>localStorage</code> on that device. Clearing site/app data or using <strong>Settings → Reset app</strong> removes it. Export a JSON backup first if you want to keep it.</p>
+
+    <h2>Health app data</h2>
+    <p>On iPhone and Android, Baseline can read health data through Apple HealthKit and Android Health Connect only after you grant permission. We request the minimum metrics needed: steps, active calories, workouts, weight and optionally nutrition. Sleep and resting heart rate can be added through an export file you choose to import or by manual entry.</p>
+    <p>Health data is read on the device to display charts and provide context to the coach. It is not uploaded to a Baseline server, and Baseline does not write to Apple Health or Health Connect.</p>
+    <p>When you import an export file (for example an Apple Health XML or a CSV/JSON export from Samsung Health, Fitbit, Garmin or Health Connect), the file is read locally in the app and is never uploaded.</p>
+
+    <h2>AI coach</h2>
+    <p>The on-device coach works fully offline and sends nothing anywhere.</p>
+    <p><strong>Baseline AI</strong> sends a compact summary of your profile, targets, split, recent logs and recent health signals to a hosted proxy so the model can give a relevant answer. It does not send your password, account email or raw health export files. The proxy does not store prompts; if rate limiting is enabled it stores only a daily counter keyed by a random device identifier.</p>
+    <p><strong>Your own provider key</strong> (Gemini, Groq, OpenRouter or local Ollama) sends requests directly from your device to that provider under their privacy policy. Baseline does not proxy or store those requests.</p>
+
+    <h2>Payments and licenses</h2>
+    <p>Pro subscriptions are sold and billed by <strong>Lemon Squeezy</strong> as merchant of record. Baseline does not receive or store your card details. After purchase, the app validates your license key against Lemon Squeezy’s public license API and stores the key and status on your device. Lemon Squeezy’s own privacy policy applies to checkout and billing.</p>
+
+    <h2>Food and barcode lookups</h2>
+    <p>If you look up a packaged food by barcode, the barcode number is sent to the Open Food Facts public API. No personal or health data is included. Barcode scanning with your camera happens on the device; images are not uploaded.</p>
+
+    <h2>Your choices</h2>
+    <ul>
+      <li>Skip accounts and use guest mode, or keep local accounts protected by a password.</li>
+      <li>Use the offline coach, or remove your own API key at any time.</li>
+      <li>Delete individual health days, food entries, weigh-ins or sessions inside the app.</li>
+      <li>Export a full JSON backup from Settings, or reset the entire app on the device.</li>
+      <li>Revoke Apple Health or Health Connect permissions in your phone’s settings.</li>
+    </ul>
+
+    <h2>Children</h2>
+    <p>Baseline is intended for a general fitness audience and is not directed at children under 13. It is an educational planning tool, not medical advice or treatment.</p>
+
+    <h2>Contact</h2>
+    <p>Questions about privacy can be raised through the project’s public issue tracker: <a href="https://github.com/mickeykera/baseline-fitness" target="_blank" rel="noreferrer">github.com/mickeykera/baseline-fitness</a>.</p>
+  </main>
+  <footer>
+    <div class="wrap">Baseline is an independent educational project, not affiliated with Built With Science or any other brand.</div>
+  </footer>
+</body>
+</html>

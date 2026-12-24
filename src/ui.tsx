@@ -35,6 +35,19 @@ const PATHS: Record<string, ReactNode> = {
   external: <><path d="M14 4h6v6M20 4l-9 9" /><path d="M19 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h6" /></>,
   flame: <path d="M12 22c4 0 6.5-2.7 6.5-6.2 0-2.7-1.6-4.7-3-6.3C14 7.7 13 5.5 13 2c-2.5 2-5 5.3-5 8.3 0 1.1.3 2 .8 2.8C7 13 6 14.6 6 16.5 6 19.7 8.6 22 12 22Z" />,
   scale: <><rect x="3" y="4" width="18" height="17" rx="3" /><path d="M8 9a4 4 0 0 1 8 0M12 13v3" /></>,
+  heart: <path d="M20.8 5.6a5.1 5.1 0 0 0-7.2 0L12 7.2l-1.6-1.6a5.1 5.1 0 0 0-7.2 7.2L12 21l8.8-8.2a5.1 5.1 0 0 0 0-7.2Z" />,
+  activity: <><path d="M3 12h4l2.5-6 5 12 2.5-6h4" /></>,
+  drop: <path d="M12 3s6 6.3 6 11a6 6 0 0 1-12 0c0-4.7 6-11 6-11Z" />,
+  scan: <><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" /><path d="M7 12h10" /></>,
+  search: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></>,
+  camera: <><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" /><circle cx="12" cy="13.5" r="3.5" /></>,
+  star: <path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z" />,
+  copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>,
+  bookmark: <path d="M6 4h12a1 1 0 0 1 1 1v16l-7-4-7 4V5a1 1 0 0 1 1-1Z" />,
+  minus: <path d="M5 12h14" />,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
+  edit: <><path d="M4 20h4l11-11-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></>,
+  wheat: <><path d="M12 21V9M12 9c-2 0-3.5-1.5-3.5-3.5C10.5 5.5 12 7 12 9Zm0 0c2 0 3.5-1.5 3.5-3.5C13.5 5.5 12 7 12 9Zm0 4c-2 0-3.5-1.5-3.5-3.5M12 13c2 0 3.5-1.5 3.5-3.5M12 17c-2 0-3.5-1.5-3.5-3.5M12 17c2 0 3.5-1.5 3.5-3.5" /></>,
 }
 
 export function Icon({ name, size = 18, className = '', stroke = 1.75 }: { name: string; size?: number; className?: string; stroke?: number }) {

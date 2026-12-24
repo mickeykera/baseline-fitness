@@ -63,7 +63,7 @@ const FREE_LINKS: Record<Provider, { url: string; label: string; steps: string[]
 }
 
 export function Settings() {
-  const { state, update, toast, isPro, openUpgrade, currentAccount, updateAccount, resetDevice } = useApp()
+  const { state, update, toast, isPro, openUpgrade, currentAccount, updateAccount, resetDevice, go } = useApp()
   const profile = state.profile!
   const plan = state.plan!
   const [form, setForm] = useState<Profile>({ ...profile })
@@ -384,6 +384,25 @@ export function Settings() {
         )}
       </div>
 
+      {/* health */}
+      <div className="card pad">
+        <div className="row between wrap" style={{ gap: 10 }}>
+          <div>
+            <div className="eyebrow no-rule">Health data</div>
+            <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400 }}>Connected signals</h3>
+          </div>
+          <button className="btn sm ghost" onClick={() => go({ name: 'app', tab: 'health' })}><Icon name="heart" size={14} /> Open Health</button>
+        </div>
+        <p className="small dim" style={{ marginTop: 5, maxWidth: '70ch' }}>
+          Connect Apple Health or Health Connect on a phone, or import Apple Health XML, Health Connect, Samsung Health, Fitbit or Garmin exports. Native sync covers steps, active energy, workouts, weight and nutrition; sleep and resting heart rate come from files or manual entry.
+        </p>
+        <div className="sub-meta">
+          <span><Icon name="activity" size={13} /> {(state.healthDays ?? []).length} day{(state.healthDays ?? []).length === 1 ? '' : 's'} of health data</span>
+          <span><Icon name="refresh" size={13} /> {state.health.lastSyncAt ? `Last updated ${new Date(state.health.lastSyncAt).toLocaleDateString()}` : 'Not synced yet'}</span>
+          <span><Icon name="shield" size={13} /> Stored on this device only</span>
+        </div>
+      </div>
+
       {/* data */}
       <div className="card pad">
         <div className="eyebrow no-rule">Data</div>
@@ -398,7 +417,7 @@ export function Settings() {
           <button className="btn danger sm" onClick={() => setResetOpen(true)}>Reset app</button>
         </div>
         <div className="row between" style={{ marginTop: 14 }}>
-          <span className="tiny dim">{state.sessions.length} sessions · {state.weights.length} weigh-ins · {state.foods.length} food entries · {(state.water ?? []).length} water logs</span>
+          <span className="tiny dim">{state.sessions.length} sessions · {state.weights.length} weigh-ins · {state.foods.length} food entries · {(state.water ?? []).length} water logs · {(state.healthDays ?? []).length} health days</span>
           <span className="tiny dim">Storage: localStorage</span>
         </div>
       </div>
@@ -428,19 +447,25 @@ export function Settings() {
       </div>
 
       <div className="row between wrap" style={{ gap: 10, paddingBottom: 10 }}>
-        <p className="disclaimer" style={{ maxWidth: '70ch' }}>
-          Baseline is an independent educational project, not affiliated with Built With Science or any other brand.
-          It is not medical advice, diagnosis or treatment. If you have an injury, are pregnant, or have a history of
-          disordered eating, work with a qualified professional.
-        </p>
-        <span className="tiny dim">v1.3.0</span>
+        <div style={{ maxWidth: '70ch' }}>
+          <p className="disclaimer">
+            Baseline is an independent educational project, not affiliated with Built With Science or any other brand.
+            It is not medical advice, diagnosis or treatment. If you have an injury, are pregnant, or have a history of
+            disordered eating, work with a qualified professional.
+          </p>
+          <p className="tiny dim" style={{ marginTop: 6 }}>
+            <a href="./privacy.html" target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>Privacy policy</a>
+            {' · '}Health data stays on this device unless you choose to send it to an AI provider.
+          </p>
+        </div>
+        <span className="tiny dim">v1.4.0</span>
       </div>
 
       {resetOpen && (
         <Modal title="Reset this device?" onClose={() => setResetOpen(false)}>
           <p className="small dim">
             This deletes every local account, profile, plan, session, weigh-in, food log, water log,
-            chat and AI setting on this device. Export a backup first if you might want it back.
+            health data, custom food, meal template, chat and AI setting on this device. Export a backup first if you might want it back.
             This cannot be undone.
           </p>
           <div className="row wrap" style={{ gap: 10, marginTop: 18 }}>

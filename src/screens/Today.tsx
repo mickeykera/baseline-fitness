@@ -1,4 +1,4 @@
-import { nutritionForDay, waterForDay, todayISO, weekStart, isoAddDays, weekdayShort, formatDate, weightUnit, kgToDisplay, weeklySessionCount, streakOf, fmt } from '../lib'
+import { nutritionForDay, waterForDay, healthForDay, healthSummary, todayISO, weekStart, isoAddDays, weekdayShort, formatDate, weightUnit, kgToDisplay, weeklySessionCount, streakOf, fmt } from '../lib'
 import { useApp } from '../store'
 import { Icon, MacroBar, Ring } from '../ui'
 
@@ -32,6 +32,12 @@ export function Today() {
   }
 
   const kcalPct = plan.calories ? Math.round((nutrition.kcal / plan.calories) * 100) : 0
+  const healthToday = healthForDay(state.healthDays ?? [], today)
+  const health7 = healthSummary(state.healthDays ?? [], 7, today)
+  const hasHealth = (state.healthDays ?? []).length > 0
+  const sleepLabel = healthToday?.sleepMin != null
+    ? `${Math.floor(healthToday.sleepMin / 60)}h ${String(Math.round(healthToday.sleepMin % 60)).padStart(2, '0')}m`
+    : '—'
 
   return (
     <div className="stack" style={{ gap: 18 }}>
@@ -144,6 +150,50 @@ export function Today() {
             </div>
           </div>
         </div>
+      </div>
+
+      <div className="card pad health-today-card">
+        <div className="row between wrap" style={{ gap: 10, marginBottom: hasHealth ? 14 : 0 }}>
+          <div>
+            <div className="eyebrow no-rule">Body signals</div>
+            <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400, marginTop: 3 }}>Recovery &amp; daily output</h3>
+          </div>
+          <button className="btn sm ghost" onClick={() => go({ name: 'app', tab: 'health' })}>
+            <Icon name="heart" size={14} /> {hasHealth ? 'Health' : 'Connect health'}
+          </button>
+        </div>
+        {hasHealth ? (
+          <div className="health-today-grid">
+            <div className="health-today-cell">
+              <span><Icon name="walk" size={14} /> Steps</span>
+              <b>{healthToday?.steps != null ? Math.round(healthToday.steps).toLocaleString() : '—'}</b>
+              <small>7-day avg {health7.avgSteps != null ? Math.round(health7.avgSteps).toLocaleString() : '—'}</small>
+            </div>
+            <div className="health-today-cell">
+              <span><Icon name="moon" size={14} /> Sleep</span>
+              <b>{sleepLabel}</b>
+              <small>7-day avg {health7.avgSleepMin != null ? `${Math.floor(health7.avgSleepMin / 60)}h ${String(Math.round(health7.avgSleepMin % 60)).padStart(2, '0')}m` : '—'}</small>
+            </div>
+            <div className="health-today-cell">
+              <span><Icon name="heart" size={14} /> Resting HR</span>
+              <b>{healthToday?.restingHr != null ? `${healthToday.restingHr}` : '—'}{healthToday?.restingHr != null && <em> bpm</em>}</b>
+              <small>7-day avg {health7.avgRestingHr != null ? `${Math.round(health7.avgRestingHr)} bpm` : '—'}</small>
+            </div>
+            <div className="health-today-cell">
+              <span><Icon name="flame" size={14} /> Active kcal</span>
+              <b>{healthToday?.activeKcal != null ? Math.round(healthToday.activeKcal).toLocaleString() : '—'}</b>
+              <small>7-day avg {health7.avgActiveKcal != null ? Math.round(health7.avgActiveKcal).toLocaleString() : '—'}</small>
+            </div>
+          </div>
+        ) : (
+          <div className="health-today-empty">
+            <span className="health-today-empty-icon"><Icon name="activity" size={18} /></span>
+            <p className="small dim">
+              Sync Apple Health or Health Connect on your phone, or import an export file, to see steps, sleep and resting heart rate alongside your training.
+            </p>
+            <button className="btn sm blue" onClick={() => go({ name: 'app', tab: 'health' })}>Open Health <Icon name="right" size={14} /></button>
+          </div>
+        )}
       </div>
 
       <div className="card pad" style={{ background: 'var(--paper-2)' }}>

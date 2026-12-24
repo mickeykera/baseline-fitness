@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
   todayISO, isoAddDays, formatDate, weekStart, kgToDisplay, displayToKg,
-  weightUnit, sessionVolume, daysAgoISO,
+  weightUnit, sessionVolume, daysAgoISO, healthSummary, healthForDay,
 } from '../lib'
 import { useApp } from '../store'
 import { Empty, Field, Icon, Stat } from '../ui'
@@ -58,7 +58,7 @@ function WeightChart({ entries, units }: { entries: { date: string; kg: number }
 }
 
 export function Progress() {
-  const { state, update, toast, isPro, openUpgrade } = useApp()
+  const { state, update, toast, isPro, openUpgrade, go } = useApp()
   const profile = state.profile!
   const unit = weightUnit(profile.units)
   const sorted = [...state.weights].sort((a, b) => a.date.localeCompare(b.date))
@@ -89,6 +89,9 @@ export function Progress() {
   const volume4 = state.sessions
     .filter((s) => s.date >= isoAddDays(todayISO(), -27))
     .reduce((n, s) => n + sessionVolume(s), 0)
+  const h7 = healthSummary(state.healthDays ?? [], 7, todayISO())
+  const hToday = healthForDay(state.healthDays ?? [], todayISO())
+  const hasHealth = (state.healthDays ?? []).length > 0
   const trendPerWeek = (() => {
     if (sorted.length < 3) return null
     const firstDate = new Date(sorted[0].date + 'T12:00:00').getTime()
@@ -161,6 +164,29 @@ export function Progress() {
           <div className="analytics-overlay">
             <Icon name="lock" size={15} /> Pro turns your log into a forecast and an adherence score.
           </div>
+        )}
+      </div>
+
+      <div className="card pad health-progress-card">
+        <div className="row between wrap" style={{ gap: 10 }}>
+          <div>
+            <div className="eyebrow no-rule">Recovery &amp; output</div>
+            <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400 }}>Signals from your health app</h3>
+          </div>
+          <button className="btn sm ghost" onClick={() => go({ name: 'app', tab: 'health' })}><Icon name="heart" size={14} /> {hasHealth ? 'Health' : 'Connect health'}</button>
+        </div>
+        {hasHealth ? (
+          <div className="health-progress-grid">
+            <div><span>Steps · 7d avg</span><b>{h7.avgSteps != null ? Math.round(h7.avgSteps).toLocaleString() : '—'}</b><small>{hToday?.steps != null ? `${Math.round(hToday.steps).toLocaleString()} today` : 'No entry today'}</small></div>
+            <div><span>Sleep · 7d avg</span><b>{h7.avgSleepMin != null ? `${Math.floor(h7.avgSleepMin / 60)}h ${String(Math.round(h7.avgSleepMin % 60)).padStart(2, '0')}m` : '—'}</b><small>{hToday?.sleepMin != null ? `${Math.floor(hToday.sleepMin / 60)}h ${String(Math.round(hToday.sleepMin % 60)).padStart(2, '0')}m last night` : 'No entry today'}</small></div>
+            <div><span>Resting HR · 7d avg</span><b>{h7.avgRestingHr != null ? `${Math.round(h7.avgRestingHr)} bpm` : '—'}</b><small>{hToday?.restingHr != null ? `${hToday.restingHr} bpm today` : 'No entry today'}</small></div>
+            <div><span>Active energy · 7d avg</span><b>{h7.avgActiveKcal != null ? `${Math.round(h7.avgActiveKcal)} kcal` : '—'}</b><small>{hToday?.activeKcal != null ? `${Math.round(hToday.activeKcal)} kcal today` : 'No entry today'}</small></div>
+            <div><span>Workout minutes · 7d avg</span><b>{h7.avgWorkoutMin != null ? `${Math.round(h7.avgWorkoutMin)} min` : '—'}</b><small>Outside or inside the gym</small></div>
+          </div>
+        ) : (
+          <p className="small dim" style={{ marginTop: 10 }}>
+            Sync Apple Health or Health Connect on your phone, or import an export file, to track sleep, steps and resting heart rate next to your weight trend.
+          </p>
         )}
       </div>
 
