@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 const bundle = await build({
   stdin: {
     contents: [
-      "export { generatePlan } from './src/lib'",
+      "export { generatePlan, suggestionFor, isoAddDays, weekStart, kgToDisplay, round } from './src/lib'",
       "export { EXERCISES, EQUIP_SETS } from './src/data'",
     ].join('\n'),
     resolveDir: process.cwd(),
@@ -23,7 +23,7 @@ const bundle = await build({
 const mod = await import(
   'data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64')
 )
-const { generatePlan, EXERCISES, EQUIP_SETS } = mod
+const { generatePlan, suggestionFor, isoAddDays, weekStart, kgToDisplay, round, EXERCISES, EQUIP_SETS } = mod
 
 const goals = ['fat', 'muscle', 'recomp', 'strength']
 const base = {
@@ -121,6 +121,26 @@ const heavier = generatePlan({ ...base, goal: 'fat', weightKg: 95 })
 assert.ok(heavier.calories > lighter.calories, 'heavier profiles should get more calories')
 assert.ok(heavier.protein > lighter.protein, 'heavier profiles should get more protein')
 assert.equal(signature(lighter), signature(heavier), 'body weight should not change exercise selection')
+
+// 5. Hitting the top of the rep range must raise the load the logger shows.
+const lastSet = (weight) => [{ exercises: [{ exerciseId: 'x', sets: [{ weight, reps: 12, done: true }] }] }]
+for (let kg = 2.5; kg <= 200; kg += 2.5) {
+  const next = round(suggestionFor('x', lastSet(kg), 8, 12).weight, 2.5)
+  assert.ok(next > kg, `${kg} kg should progress, got ${next}`)
+}
+for (let lb = 5; lb <= 400; lb += 5) {
+  const stored = Math.round((lb / 2.2046226218) * 10) / 10
+  const next = round(kgToDisplay(suggestionFor('x', lastSet(stored), 8, 12).weight, 'imperial'), 5)
+  assert.ok(next > lb, `${lb} lb should progress, got ${next}`)
+}
+
+// 6. Calendar maths must not depend on the device time zone.
+for (const tz of ['UTC', 'Pacific/Auckland', 'Pacific/Kiritimati', 'America/Los_Angeles']) {
+  process.env.TZ = tz
+  assert.equal(isoAddDays('2026-12-25', 0), '2026-12-25', `${tz}: adding zero days`)
+  assert.equal(isoAddDays('2026-12-31', 1), '2027-01-01', `${tz}: crossing a year`)
+  assert.equal(weekStart('2026-12-25'), '2026-12-21', `${tz}: Monday week start`)
+}
 
 console.log(
   `plan-check: ${checked * goals.length} plans across ${checked} split sizes are goal-specific, ` +

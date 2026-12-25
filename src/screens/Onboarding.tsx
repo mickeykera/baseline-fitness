@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { EXERCISES } from '../data'
 import {
-  generatePlan, cmToDisplay, displayToCm, kgToDisplay, displayToKg,
+  generatePlan, cmToDisplay, displayToCm, kgToDisplay, displayToKg, todayISO,
   type Profile, type Goal, type Units,
 } from '../lib'
 import { useApp } from '../store'
@@ -92,7 +92,7 @@ export function Onboarding() {
       onboarded: true,
       profile: { ...p, units: form.units },
       plan: generated,
-      weights: s.weights.length ? s.weights : [{ date: new Date().toISOString().slice(0, 10), kg: p.weightKg }],
+      weights: s.weights.length ? s.weights : [{ date: todayISO(), kg: p.weightKg }],
     }))
     toast('Plan ready. Let’s train.', 'blue')
     go({ name: 'app', tab: 'today' })

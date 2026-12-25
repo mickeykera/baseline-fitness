@@ -631,8 +631,9 @@ export function todayISO(): string {
 }
 
 export function isoAddDays(iso: string, days: number): string {
-  const d = new Date(iso + 'T12:00:00')
-  d.setDate(d.getDate() + days)
+  // Calendar arithmetic in UTC, so the result never depends on the device time zone.
+  const d = new Date(iso + 'T12:00:00Z')
+  d.setUTCDate(d.getUTCDate() + days)
   return d.toISOString().slice(0, 10)
 }
 
@@ -791,7 +792,9 @@ export function suggestionFor(
     return { weight: 0, reps: last.reps + 1, note: 'Bodyweight — add a rep, then slow the lowering phase.' }
   }
   if (last.reps >= repMax) {
-    return { weight: Math.round((last.weight * 1.025) / 2.5) * 2.5, reps: repMin, note: `All reps hit the top of the range — add load, restart at ${repMin}.` }
+    // Always move up at least one 2.5 kg step: 2.5% of a light load rounds back to the same weight.
+    const next = Math.max(Math.round((last.weight * 1.025) / 2.5) * 2.5, last.weight + 2.5)
+    return { weight: next, reps: repMin, note: `All reps hit the top of the range — add load, restart at ${repMin}.` }
   }
   return { weight: last.weight, reps: last.reps + 1, note: 'Same load, one more rep than last time. Double progression.' }
 }
