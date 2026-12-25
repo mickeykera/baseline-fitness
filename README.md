@@ -1,7 +1,7 @@
 # Baseline
 
 **Live app:** <https://mickeykera.github.io/baseline-fitness/>
-**Downloads:** <https://github.com/mickeykera/baseline-fitness/releases/tag/v1.4.0>
+**Downloads:** <https://github.com/mickeykera/baseline-fitness/releases/latest>
 
 An original, evidence-based fitness app — web, Android, iOS and desktop — with a hosted coach
 on a free daily allowance, an **on-device coach that always works offline**, and optional
@@ -90,12 +90,12 @@ Every file below is produced by the GitHub Actions workflow in this repository.
 | Platform | File | Notes |
 | --- | --- | --- |
 | Web / PWA | `baseline-web.zip` | Unzip and host the folder, or run locally. Installable from Chrome/Edge/Safari. |
-| Android | `baseline-1.4.apk` | Signed release, Android 8.0+ (with Health Connect). Enable “install unknown apps”, then tap the file. |
-| Android (debug) | `baseline-1.4-debug.apk` | Same app with developer logging. |
-| iOS / iPadOS | `baseline-1.4-ios-unsigned.ipa` | Unsigned. Re-sign with AltStore/Sideloadly and a free Apple ID (7-day limit). |
-| Windows x64 | `baseline-1.4.0-windows-x64-setup.exe` | NSIS installer. Also available as `.msi`. |
-| macOS | `baseline-1.4.0-macos-universal.dmg` | Universal build for Apple silicon and Intel. |
-| Linux x64 | `baseline-1.4.0-linux-amd64.AppImage` | Portable; `chmod +x` and run. Also `.deb` and `.rpm`. |
+| Android | `baseline-1.5.apk` | Signed release, Android 8.0+ (with Health Connect). Enable “install unknown apps”, then tap the file. |
+| Android (debug) | `baseline-1.5-debug.apk` | Same app with developer logging. |
+| iOS / iPadOS | `baseline-1.5-ios-unsigned.ipa` | Unsigned. Re-sign with AltStore/Sideloadly and a free Apple ID (7-day limit). |
+| Windows x64 | `baseline-1.5.0-windows-x64-setup.exe` | NSIS installer. Also available as `.msi`. |
+| macOS | `baseline-1.5.0-macos-universal.dmg` | Universal build for Apple silicon and Intel. |
+| Linux x64 | `baseline-1.5.0-linux-amd64.AppImage` | Portable; `chmod +x` and run. Also `.deb` and `.rpm`. |
 
 Windows and macOS builds are not code-signed, so the OS shows a warning on first launch
 (SmartScreen: “More info → Run anyway”; macOS: right-click → Open). The web build and the
@@ -275,10 +275,10 @@ Ready-to-install builds are in `release/`:
 
 | File | What it is |
 | --- | --- |
-| `baseline-1.4.apk` | Signed release build (smaller, recommended) |
-| `baseline-1.4-debug.apk` | Debug build with dev logging |
+| `baseline-1.5.apk` | Signed release build (smaller, recommended) |
+| `baseline-1.5-debug.apk` | Debug build with dev logging |
 
-Install with `adb install -r release/baseline-1.4.apk`, or copy the APK to the phone and tap it.
+Install with `adb install -r release/baseline-1.5.apk`, or copy the APK to the phone and tap it.
 
 ### Health Connect on Android
 
