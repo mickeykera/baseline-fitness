@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   todayISO, isoAddDays, formatDate, weekStart, kgToDisplay, displayToKg,
   weightUnit, sessionVolume, daysAgoISO, healthSummary, healthForDay,
@@ -9,7 +9,17 @@ import { Empty, Field, Icon, Stat } from '../ui'
 function WeightChart({ entries, units }: { entries: { date: string; kg: number }[]; units: 'metric' | 'imperial' }) {
   const data = [...entries].sort((a, b) => a.date.localeCompare(b.date))
   if (data.length < 2) return null
-  const w = 720, h = 230
+  // Draw at the real width, so labels stay readable on a phone.
+  const box = useRef<HTMLDivElement>(null)
+  const [w, setW] = useState(720)
+  useLayoutEffect(() => {
+    const measure = () => setW(Math.max(240, Math.round(box.current?.clientWidth || 720)))
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(box.current!)
+    return () => ro.disconnect()
+  }, [])
+  const h = 230
   const pad = { l: 44, r: 14, t: 16, b: 28 }
   const vals = data.map((d) => kgToDisplay(d.kg, units))
   let min = Math.min(...vals)
@@ -30,11 +40,12 @@ function WeightChart({ entries, units }: { entries: { date: string; kg: number }
   const labelIdx = [0, Math.floor(data.length / 2), data.length - 1]
 
   return (
+    <div ref={box}>
     <svg className="chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Bodyweight trend">
       <defs>
         <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#0b63ff" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="#0b63ff" stopOpacity="0" />
+          <stop offset="0%" stopColor="#16181a" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#16181a" stopOpacity="0" />
         </linearGradient>
       </defs>
       {ticks.map((t, i) => (
@@ -54,6 +65,7 @@ function WeightChart({ entries, units }: { entries: { date: string; kg: number }
         </text>
       ))}
     </svg>
+    </div>
   )
 }
 
@@ -116,9 +128,8 @@ export function Progress() {
     <div className="stack" style={{ gap: 18 }}>
       <div className="page-head" style={{ marginBottom: 0 }}>
         <div>
-          <div className="eyebrow">Progress</div>
-          <h1>The trend is the truth.</h1>
-          <div className="sub">One noisy point means nothing. The line and the weekly average do.</div>
+          <h1>Progress</h1>
+          <div className="sub">Judge the weekly average, not a single morning.</div>
         </div>
         <div className="badge line"><Icon name="scale" size={12} /> {unit}</div>
       </div>
@@ -134,11 +145,11 @@ export function Progress() {
         <div className="row between wrap" style={{ gap: 10 }}>
           <div>
             <div className="eyebrow no-rule">Advanced analytics {!isPro && <span className="badge line tiny">Pro</span>}</div>
-            <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400 }}>The signal behind the log</h3>
+            <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 700 }}>Forecasts and trends</h3>
           </div>
           {!isPro && <button className="btn sm blue" onClick={() => openUpgrade('Advanced analytics is a Pro feature')}>Unlock <Icon name="right" size={14} /></button>}
         </div>
-        <div className={`analytics-grid ${isPro ? '' : 'blurred'}`} aria-hidden={!isPro}>
+        <div className={`analytics-grid ${isPro ? '' : 'blurred'}`} aria-hidden={!isPro} inert={!isPro}>
           <div className="analytics-cell">
             <div className="k">4-week adherence</div>
             <div className="v">{adherence}<small>%</small></div>
@@ -171,7 +182,7 @@ export function Progress() {
         <div className="row between wrap" style={{ gap: 10 }}>
           <div>
             <div className="eyebrow no-rule">Recovery &amp; output</div>
-            <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400 }}>Signals from your health app</h3>
+            <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 700 }}>From your health app</h3>
           </div>
           <button className="btn sm ghost" onClick={() => go({ name: 'app', tab: 'health' })}><Icon name="heart" size={14} /> {hasHealth ? 'Health' : 'Connect health'}</button>
         </div>
@@ -195,7 +206,7 @@ export function Progress() {
           <div className="row between" style={{ marginBottom: 10 }}>
             <div>
               <div className="eyebrow no-rule">Bodyweight</div>
-              <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400 }}>All weigh-ins</h3>
+              <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 700 }}>All weigh-ins</h3>
             </div>
             <span className="tiny dim">{sorted.length} {sorted.length === 1 ? 'point' : 'points'}</span>
           </div>
@@ -216,7 +227,7 @@ export function Progress() {
 
         <div className="card pad">
           <div className="eyebrow no-rule">Adherence</div>
-          <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400, marginBottom: 14 }}>Sessions per week</h3>
+          <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 700, marginBottom: 14 }}>Sessions per week</h3>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 150 }}>
             {weeks.map((w, i) => (
               <div key={w.start} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, height: '100%' }}>
@@ -228,12 +239,12 @@ export function Progress() {
                   <div style={{
                     width: '100%', borderRadius: 5,
                     height: w.count ? `${Math.max(8, (w.count / maxWeek) * 100)}%` : 0,
-                    background: i === 7 ? 'var(--blue-deep)' : 'var(--ink)',
+                    background: i === 7 ? 'var(--plate-blue)' : 'var(--ink)',
                     transition: 'height 0.4s cubic-bezier(0.2,0.8,0.2,1)',
                   }} />
                 </div>
-                <span className="tiny mono" style={{ fontSize: 9, color: 'var(--muted)' }}>{w.count || '·'}</span>
-                <span className="tiny" style={{ fontSize: 9, color: 'var(--muted)' }}>{formatDate(w.start, { month: 'numeric', day: 'numeric' })}</span>
+                <span className="tiny mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{w.count || '·'}</span>
+                <span className="tiny" style={{ fontSize: 12, color: 'var(--muted)' }}>{formatDate(w.start, { month: 'numeric', day: 'numeric' })}</span>
               </div>
             ))}
           </div>

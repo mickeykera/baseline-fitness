@@ -109,8 +109,7 @@ export function Users() {
     <div>
       <div className="page-head">
         <div style={{ flex: '1 1 520px' }}>
-          <div className="eyebrow">Users</div>
-          <h1>Your people, your data.</h1>
+          <h1>Users</h1>
           <p className="sub">
             Local accounts keep separate training, food and progress logs on this device. No account
             is sent to a server, and no data leaves the device.
@@ -131,7 +130,7 @@ export function Users() {
                 <span className="avatar-lg">{initials(currentAccount.name)}</span>
                 <div>
                   <div className="badge blue">Signed in</div>
-                  <h3 style={{ fontFamily: 'var(--display)', fontSize: 26, fontWeight: 400, marginTop: 6 }}>{currentAccount.name}</h3>
+                  <h3 style={{ fontFamily: 'var(--display)', fontSize: 26, fontWeight: 700, marginTop: 6 }}>{currentAccount.name}</h3>
                   <div className="tiny dim">{currentAccount.email}</div>
                 </div>
               </div>
@@ -217,7 +216,7 @@ export function Users() {
                 <span className="avatar-lg"><Icon name="user" size={24} /></span>
                 <div>
                   <div className="badge line">Guest mode</div>
-                  <h3 style={{ fontFamily: 'var(--display)', fontSize: 26, fontWeight: 400, marginTop: 6 }}>Using Baseline without an account</h3>
+                  <h3 style={{ fontFamily: 'var(--display)', fontSize: 26, fontWeight: 700, marginTop: 6 }}>Using Baseline without an account</h3>
                   <div className="tiny dim">Your data still stays on this device.</div>
                 </div>
               </div>
@@ -288,7 +287,7 @@ export function Users() {
           <div className="row between" style={{ marginBottom: 6 }}>
             <div>
               <div className="eyebrow no-rule">New local account</div>
-              <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400, marginTop: 3 }}>
+              <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 700, marginTop: 3 }}>
                 Add someone to this device
               </h3>
             </div>
@@ -333,7 +332,7 @@ export function Users() {
           <div className="row between" style={{ marginBottom: 4 }}>
             <div>
               <div className="eyebrow no-rule">Switch account</div>
-              <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400, marginTop: 3 }}>
+              <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 700, marginTop: 3 }}>
                 Other people on this device
               </h3>
             </div>

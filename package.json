@@ -15,7 +15,8 @@
     "ios:open": "npm run build && cap sync ios && cap open ios",
     "desktop:dev": "tauri dev",
     "desktop:build": "npm run build && tauri build",
-    "test:plan": "node scripts/plan-check.mjs"
+    "test:plan": "node scripts/plan-check.mjs",
+    "test:science": "node scripts/science-check.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.3.8",

@@ -38,7 +38,7 @@ const FREE_LINKS: Record<Provider, { url: string; label: string; steps: string[]
     steps: [
       'Create a free Groq account (no card).',
       'Open API Keys → Create API Key → copy it.',
-      'Paste it here. Llama models answer fast; free limits reset daily.',
+      'Paste it here. It answers fast; free limits reset daily.',
     ],
   },
   openrouter: {
@@ -92,6 +92,10 @@ export function Settings() {
       ...form,
       heightCm: Math.round(displayToCm(height, form.units) * 10) / 10,
       weightKg: Math.round(displayToKg(weight, form.units) * 10) / 10,
+    }
+    // A measured maintenance only holds while the details behind it do.
+    if (next.activity !== profile.activity || next.sex !== profile.sex || next.age !== profile.age || next.heightCm !== profile.heightCm) {
+      delete next.measuredTdee
     }
     const nextPlan = generatePlan(next)
     if (currentAccount && next.name.trim() && currentAccount.name !== next.name.trim()) {
@@ -158,9 +162,8 @@ export function Settings() {
     <div className="stack" style={{ gap: 18 }}>
       <div className="page-head" style={{ marginBottom: 0 }}>
         <div>
-          <div className="eyebrow">Settings</div>
-          <h1>Own the whole stack.</h1>
-          <div className="sub">Your data, your key, your device. No server in sight.</div>
+          <h1>Settings</h1>
+          <div className="sub">Your profile, coach, data and backups.</div>
         </div>
         <span className="badge line"><Icon name="shield" size={12} /> Local-first</span>
       </div>
@@ -170,7 +173,7 @@ export function Settings() {
         <div className="row between wrap" style={{ gap: 12 }}>
           <div>
             <div className="eyebrow no-rule">Plan & billing</div>
-            <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400 }}>
+            <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 700 }}>
               {isPro ? 'Baseline Pro is active' : 'You’re on the free plan'}
             </h3>
             <p className="small dim" style={{ marginTop: 4, maxWidth: '64ch' }}>
@@ -202,7 +205,7 @@ export function Settings() {
         <div className="row between wrap" style={{ gap: 10 }}>
           <div>
             <div className="eyebrow no-rule">Profile</div>
-            <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400 }}>Inputs & targets</h3>
+            <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 700 }}>Inputs & targets</h3>
           </div>
           <div className="seg">
             <button className={form.units === 'metric' ? 'on' : ''} onClick={() => switchUnits('metric')}>Metric</button>
@@ -268,7 +271,7 @@ export function Settings() {
         <div className="row between wrap" style={{ gap: 10 }}>
           <div>
             <div className="eyebrow no-rule">AI coach</div>
-            <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400 }}>Pick where the thinking happens</h3>
+            <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 700 }}>Choose your coach</h3>
           </div>
           <span className="badge blue">Free allowance</span>
         </div>
@@ -277,6 +280,12 @@ export function Settings() {
           You can also use the on-device coach, paste your own free provider key, or run Ollama locally.
           Only the hosted option touches a Baseline proxy; the other paths go straight from this device.
         </p>
+        {profile.age < 18 && (
+          <p className="small" style={{ marginTop: 8 }}>Online AI is for adults only. You will get answers from the built-in coach, whichever option is selected.</p>
+        )}
+        {ai.provider === 'gemini' && profile.age >= 18 && (
+          <p className="small" style={{ marginTop: 8 }}>On a free Gemini key, Google may use your messages to improve its products and people may review them. Your profile and logs are included.</p>
+        )}
 
         <div className="grid two keep" style={{ marginTop: 16 }}>
           {(Object.keys(PROVIDER_META) as Provider[]).map((p) => (
@@ -389,7 +398,7 @@ export function Settings() {
         <div className="row between wrap" style={{ gap: 10 }}>
           <div>
             <div className="eyebrow no-rule">Health data</div>
-            <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400 }}>Connected signals</h3>
+            <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 700 }}>Connected signals</h3>
           </div>
           <button className="btn sm ghost" onClick={() => go({ name: 'app', tab: 'health' })}><Icon name="heart" size={14} /> Open Health</button>
         </div>
@@ -406,7 +415,7 @@ export function Settings() {
       {/* data */}
       <div className="card pad">
         <div className="eyebrow no-rule">Data</div>
-        <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400 }}>Portable by default</h3>
+        <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 700 }}>Portable by default</h3>
         <p className="small dim" style={{ marginTop: 4 }}>Everything lives in this app’s local storage. Back it up before changing phones or clearing site data.</p>
         <div className="row wrap" style={{ gap: 9, marginTop: 14 }}>
           <button className="btn sm" onClick={download}><Icon name="download" size={14} /> Export JSON</button>
@@ -425,7 +434,7 @@ export function Settings() {
       {/* install */}
       <div className="card pad">
         <div className="eyebrow no-rule">Install</div>
-        <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400 }}>One app, four homes</h3>
+        <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 700 }}>One app, four homes</h3>
         <div className="grid two keep" style={{ marginTop: 14 }}>
           <div className="callout info">
             <Icon name="monitor" size={16} />

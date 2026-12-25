@@ -103,9 +103,8 @@ export function Coach() {
     <div className="stack" style={{ gap: 14 }}>
       <div className="page-head" style={{ marginBottom: 2 }}>
         <div>
-          <div className="eyebrow">Coach</div>
-          <h1>Ask better questions.</h1>
-          <div className="sub">Grounded in your numbers — not a generic chatbot.</div>
+          <h1>Coach</h1>
+          <div className="sub">Answers use your own targets and logs.</div>
         </div>
         <div className="row" style={{ gap: 8 }}>
           <span className={`badge ${state.ai.provider === 'offline' ? 'line' : 'blue'}`}>
@@ -124,7 +123,7 @@ export function Coach() {
 
       <div className="chat">
         <div className="chat-head">
-          <span style={{ width: 30, height: 30, borderRadius: 9, background: 'var(--ink)', color: 'var(--blue)', display: 'grid', placeItems: 'center' }}>
+          <span style={{ width: 30, height: 30, borderRadius: 9, background: 'var(--ink)', color: 'var(--plate-yellow)', display: 'grid', placeItems: 'center' }}>
             <Icon name="coach" size={16} />
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -139,10 +138,10 @@ export function Coach() {
                   : `${meta.name} · ${state.ai.model || meta.models[0]} · request goes direct`}
             </div>
           </div>
-          <span className="badge line tiny" style={{ fontSize: 9 }}>Not medical advice</span>
+          <span className="badge line tiny" style={{ fontSize: 12 }}>Not medical advice</span>
         </div>
 
-        <div className="chat-scroll" ref={scrollRef}>
+        <div className="chat-scroll" tabIndex={0} role="log" aria-label="Conversation" ref={scrollRef}>
           {messages.map((m, i) => (
             <div key={i} className={`msg ${m.role === 'user' ? 'me' : ''}`}>
               <span className="avatar">{m.role === 'user' ? (profile.name ? profile.name[0].toUpperCase() : 'Y') : 'B'}</span>

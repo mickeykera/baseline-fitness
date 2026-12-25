@@ -44,10 +44,12 @@ them into the Vite build.
 
 ## Cost notes
 
-- Gemini free tier has per-minute and per-day limits. With a paid key, Flash is
-  inexpensive and Pro costs more; `PRO_DAILY_LIMIT` is the main cost control.
-- KV writes are minimal (one per hosted message). Without KV, the client still
-  limits free usage but the server cannot enforce it.
+- Use a paid Gemini key. Google's terms say not to send personal information to
+  the free tier, and require the paid tier for users in the EEA, Switzerland and
+  the UK. The app sends body data, so the free tier is not suitable.
+- `PRO_DAILY_LIMIT` is the main cost control. See `docs/LAUNCH.md` for figures.
+- Set up KV before launch. Without it the server cannot enforce any limit, so
+  anyone who finds the URL can spend your Gemini credit.
 - Set `ALLOWED_ORIGINS` to your Pages origin and localhost before launch.
 
 ## Local test

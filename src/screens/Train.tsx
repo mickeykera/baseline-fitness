@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { EXERCISES, PATTERN_LABEL, type Exercise, type Pattern } from '../data'
 import {
   suggestionFor, todayISO, kgToDisplay, displayToKg, weightUnit, round,
-  type ExerciseLog, type Session,
+  repRange, restSeconds, type ExerciseLog, type Session,
 } from '../lib'
 import { useApp } from '../store'
+import { LoadedBar } from '../evidence'
 import { Icon, Modal } from '../ui'
 
 interface DayDraft {
@@ -81,7 +82,7 @@ export function Train() {
     const d = plan.days[idx]
     return d.exercises.map((pe) => {
       const ex = EXERCISES.find((x) => x.id === pe.exerciseId)!
-      const sug = suggestionFor(ex.id, state.sessions, pe.repMin, pe.repMax)
+      const sug = suggestionFor(ex.id, state.sessions, ...repRange(ex, pe), ex.hold)
       return {
         exerciseId: ex.id,
         name: ex.name,
@@ -179,7 +180,7 @@ export function Train() {
       }),
     }))
     if (nowDone) {
-      setRestEnd(Date.now() + 90000)
+      setRestEnd(Date.now() + restSeconds(exMap.get(logs[exIdx].exerciseId), profile.goal) * 1000)
       setNow(Date.now())
     }
   }
@@ -255,10 +256,10 @@ export function Train() {
           <div><div className="eyebrow">Session complete</div><h1>Work done.</h1></div>
         </div>
         <div className="card pad" style={{ textAlign: 'center', padding: '44px 24px' }}>
-          <div style={{ width: 64, height: 64, borderRadius: 18, background: 'var(--blue)', display: 'grid', placeItems: 'center', margin: '0 auto 18px' }}>
+          <div style={{ width: 64, height: 64, borderRadius: 18, background: 'var(--plate-yellow)', display: 'grid', placeItems: 'center', margin: '0 auto 18px' }}>
             <Icon name="check" size={30} />
           </div>
-          <h2 style={{ fontFamily: 'var(--display)', fontWeight: 400, fontSize: 34 }}>{finished.dayName}</h2>
+          <h2 style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 34 }}>{finished.dayName}</h2>
           <div className="row" style={{ justifyContent: 'center', gap: 28, marginTop: 22, flexWrap: 'wrap' }}>
             <div className="kpi"><div className="k">Sets</div><div className="v">{finished.exercises.reduce((n, e) => n + e.sets.length, 0)}</div></div>
             <div className="kpi"><div className="k">Volume</div><div className="v">{kgToDisplay(volume, profile.units).toFixed(0)} {unit}</div></div>
@@ -287,8 +288,7 @@ export function Train() {
     <div className="stack" style={{ gap: 16 }}>
       <div className="page-head" style={{ marginBottom: 4 }}>
         <div>
-          <div className="eyebrow">Train</div>
-          <h1>Your split.</h1>
+          <h1>Train</h1>
           <div className="sub">{plan.days.length} days · {profile.experience} · {profile.equipment === 'gym' ? 'full gym' : profile.equipment === 'home' ? 'home setup' : 'bodyweight'}</div>
         </div>
         <button className="btn ghost sm" onClick={() => go({ name: 'app', tab: 'settings' })}>
@@ -305,11 +305,10 @@ export function Train() {
       </div>
 
       <div className="workout-hero">
-        <div className="eyebrow" style={{ color: 'rgba(255,255,255,0.55)' }}>{day.focus}</div>
-        <div className="row between" style={{ alignItems: 'flex-end', gap: 16, marginTop: 10, flexWrap: 'wrap' }}>
+        <div className="row between" style={{ alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
           <div style={{ position: 'relative', zIndex: 1 }}>
             <h2>{day.name}</h2>
-            <div className="meta">{logs.length} movements · {totalSets} sets · {hasProgress ? `${duration} min elapsed` : 'not started'}</div>
+            <div className="meta">{day.focus} · {logs.length} exercises · {totalSets} sets · {hasProgress ? `${duration} min elapsed` : 'not started'}</div>
           </div>
           <button className="btn blue" onClick={finish} style={{ position: 'relative', zIndex: 1 }}>
             <Icon name="check" size={16} /> Finish session
@@ -321,7 +320,7 @@ export function Train() {
             <span>{Math.round((doneSets / Math.max(1, totalSets)) * 100)}%</span>
           </div>
           <div className="meter" style={{ background: 'rgba(255,255,255,0.16)' }}>
-            <i style={{ width: `${(doneSets / Math.max(1, totalSets)) * 100}%`, background: 'var(--blue)' }} />
+            <i style={{ width: `${(doneSets / Math.max(1, totalSets)) * 100}%`, background: 'var(--plate-yellow)' }} />
           </div>
         </div>
       </div>
@@ -329,7 +328,7 @@ export function Train() {
       <div className="callout">
         <Icon name="info" size={16} />
         <div>
-          <b>Double progression.</b> Stay at the same load until every set hits the top of the rep range, then add the smallest jump. The first set of each exercise is pre-filled from your last session.
+          <b>Double progression.</b> Keep the same load until every set reaches the top of the range, then add a little. Your last session is filled in for you.
         </div>
       </div>
 
@@ -339,16 +338,17 @@ export function Train() {
           const ex = exMap.get(log.exerciseId) ?? EXERCISES[0]
           const isOpen = !!open[log.exerciseId]
           const done = log.sets.length > 0 && log.sets.every((s) => s.done)
-          const sug = suggestionFor(ex.id, state.sessions, pe.repMin, pe.repMax)
+          const range = repRange(ex, pe)
+          const sug = suggestionFor(ex.id, state.sessions, ...range, ex.hold)
+          const barWeight = ex.equipment[0] === 'barbell' ? (log.sets.find((s) => !s.done) ?? log.sets[log.sets.length - 1])?.weight ?? 0 : 0
           return (
             <div key={`${log.exerciseId}-${i}`} className={`ex ${done ? 'done' : ''}`}>
               <div className="ex-head" onClick={() => setOpen((o) => ({ ...o, [log.exerciseId]: !isOpen }))}>
-                <span className="ex-idx">{String(i + 1).padStart(2, '0')}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="ex-name">{ex.name}</div>
-                  <div className="ex-tag">{PATTERN_LABEL[ex.pattern]} · {pe.sets} × {pe.repMin}–{pe.repMax} · {ex.primary}</div>
+                  <button className="ex-name" aria-expanded={isOpen}>{ex.name}</button>
+                  <div className="ex-tag">{PATTERN_LABEL[ex.pattern]} · {pe.sets} × {range[0]}–{range[1]}{ex.hold ? ' seconds' : ''} · {ex.primary}</div>
                 </div>
-                <button className="badge line" style={{ padding: '4px 8px' }} onClick={(e) => { e.stopPropagation(); setSwapFor({ index: i, pattern: ex.pattern }) }}>
+                <button className="btn sm ghost" aria-label={`Swap ${ex.name}`} onClick={(e) => { e.stopPropagation(); setSwapFor({ index: i, pattern: ex.pattern }) }}>
                   Swap
                 </button>
                 <span className="ex-tick"><Icon name="check" size={14} /></span>
@@ -359,7 +359,7 @@ export function Train() {
                   <p className="tiny dim" style={{ marginBottom: 10, lineHeight: 1.5 }}>{ex.cue}</p>
                   <table className="set-table">
                     <thead>
-                      <tr><th>Set</th><th>Weight ({unit})</th><th>Reps</th><th aria-label="Done" /></tr>
+                      <tr><th>Set</th><th>Weight ({unit})</th><th>{ex.hold ? 'Seconds' : 'Reps'}</th><th aria-label="Done" /></tr>
                     </thead>
                     <tbody>
                       {log.sets.map((s, j) => (
@@ -372,7 +372,7 @@ export function Train() {
                           </td>
                           <td>
                             <input type="number" inputMode="numeric" value={s.reps || ''} placeholder={String(sug.reps)}
-                              onChange={(e) => setValue(i, j, 'reps', Number(e.target.value))} aria-label={`Set ${j + 1} reps`} />
+                              onChange={(e) => setValue(i, j, 'reps', Number(e.target.value))} aria-label={`Set ${j + 1} ${ex.hold ? 'seconds' : 'reps'}`} />
                           </td>
                           <td>
                             <button className={`set-check ${s.done ? 'on' : ''}`} onClick={() => toggleSet(i, j)} aria-label={`Mark set ${j + 1} done`}>
@@ -383,6 +383,7 @@ export function Train() {
                       ))}
                     </tbody>
                   </table>
+                  {barWeight > 0 && <LoadedBar weight={barWeight} units={profile.units} />}
                   <div className="row between" style={{ marginTop: 10 }}>
                     <div className="row" style={{ gap: 6 }}>
                       <button className="btn sm ghost" onClick={() => addSet(i)}><Icon name="plus" size={13} /> Set</button>

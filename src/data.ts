@@ -11,8 +11,13 @@ export interface Exercise {
   equipment: Equip[]
   primary: string
   compound?: boolean
+  /** Timed hold: logged in seconds, not reps. */
+  hold?: boolean
   cue: string
 }
+
+/** Seconds for timed holds. */
+export const HOLD_RANGE: [number, number] = [20, 45]
 
 /** The movement library. Every template slot is a pattern, so any equipment
  *  setup can be filled without inventing exercises on the fly. */
@@ -57,11 +62,11 @@ export const EXERCISES: Exercise[] = [
   { id: 'db-row', name: 'One-Arm Dumbbell Row', pattern: 'pullH', equipment: ['dumbbell'], primary: 'Lats · mid-back', compound: true, cue: 'Brace on the bench, drive the elbow toward your hip.' },
   { id: 'cable-row', name: 'Seated Cable Row', pattern: 'pullH', equipment: ['cable', 'machine'], primary: 'Mid-back · lats', compound: true, cue: 'Tall chest, pull to the navel, let the shoulder blades move.' },
   { id: 'chest-supported-row', name: 'Chest-Supported Row', pattern: 'pullH', equipment: ['machine', 'dumbbell'], primary: 'Mid-back', compound: true, cue: 'Chest pinned to the pad, pull with your elbows, squeeze.' },
-  { id: 'inverted-row', name: 'Inverted Row', pattern: 'pullH', equipment: ['bodyweight'], primary: 'Back · biceps', compound: true, cue: 'Straight line from heels to head, chest to the bar.' },
+  { id: 'inverted-row', name: 'Inverted Row', pattern: 'pullH', equipment: ['bodyweight'], primary: 'Back · biceps', compound: true, cue: 'Use a low bar or a sturdy table. Straight line from heels to head, chest to the bar.' },
   { id: 'band-row', name: 'Banded Row', pattern: 'pullH', equipment: ['bands'], primary: 'Back · biceps', compound: true, cue: 'Anchor the band, pull to your ribs, pause at the squeeze.' },
 
   // ---- vertical pull
-  { id: 'pullup', name: 'Pull-Up', pattern: 'pullV', equipment: ['bodyweight'], primary: 'Lats · biceps', compound: true, cue: 'Start from a dead hang, pull your chest to the bar, control down.' },
+  { id: 'pullup', name: 'Pull-Up', pattern: 'pullV', equipment: ['bodyweight'], primary: 'Lats · biceps', compound: true, cue: 'Needs a bar. Start from a dead hang, pull your chest to the bar, control down.' },
   { id: 'lat-pulldown', name: 'Lat Pulldown', pattern: 'pullV', equipment: ['cable', 'machine'], primary: 'Lats', compound: true, cue: 'Slight lean back, pull the bar to your collarbone, elbows down.' },
   { id: 'assisted-pullup', name: 'Assisted Pull-Up', pattern: 'pullV', equipment: ['machine'], primary: 'Lats', compound: true, cue: 'Use the least assistance that lets you complete every rep cleanly.' },
   { id: 'band-pulldown', name: 'Banded Pulldown', pattern: 'pullV', equipment: ['bands'], primary: 'Lats', compound: true, cue: 'Anchor high, drive elbows to your ribs, slow return.' },
@@ -84,11 +89,11 @@ export const EXERCISES: Exercise[] = [
   { id: 'skull-crusher', name: 'Skull Crusher', pattern: 'arms', equipment: ['dumbbell', 'barbell'], primary: 'Triceps', cue: 'Upper arms still, lower behind the head, extend hard.' },
   { id: 'dip', name: 'Parallel Bar Dip', pattern: 'arms', equipment: ['bodyweight'], primary: 'Chest · triceps', compound: true, cue: 'Lean forward for chest, stay upright for triceps, control depth.' },
   { id: 'diamond-pushup', name: 'Diamond Push-Up', pattern: 'arms', equipment: ['bodyweight'], primary: 'Triceps · chest', compound: true, cue: 'Hands under your chest, elbows tight, lower under control.' },
-  { id: 'plank', name: 'Plank', pattern: 'core', equipment: ['bodyweight'], primary: 'Core', cue: 'Squeeze glutes, tuck ribs, breathe. Stop when form breaks.' },
+  { id: 'plank', name: 'Plank', pattern: 'core', equipment: ['bodyweight'], primary: 'Core', hold: true, cue: 'Squeeze glutes, tuck ribs, breathe. Stop when form breaks.' },
   { id: 'dead-bug', name: 'Dead Bug', pattern: 'core', equipment: ['bodyweight'], primary: 'Deep core', cue: 'Press your lower back into the floor the whole time.' },
   { id: 'hanging-knee-raise', name: 'Hanging Knee Raise', pattern: 'core', equipment: ['bodyweight', 'machine'], primary: 'Abs', cue: 'Curl your pelvis up, no swinging, lower slowly.' },
   { id: 'cable-crunch', name: 'Cable Crunch', pattern: 'core', equipment: ['cable', 'machine'], primary: 'Abs', cue: 'Flex your spine, hips fixed, exhale hard at the bottom.' },
-  { id: 'side-plank', name: 'Side Plank', pattern: 'core', equipment: ['bodyweight'], primary: 'Obliques', cue: 'Stack shoulders over hips, lift the bottom rib away from the floor.' },
+  { id: 'side-plank', name: 'Side Plank', pattern: 'core', equipment: ['bodyweight'], primary: 'Obliques', hold: true, cue: 'Hold each side. Stack shoulders over hips, lift the bottom rib away from the floor.' },
   { id: 'standing-calf', name: 'Standing Calf Raise', pattern: 'calf', equipment: ['machine', 'dumbbell', 'bodyweight'], primary: 'Calves', cue: 'Full stretch at the bottom, pause at the top, no bouncing.' },
   { id: 'seated-calf', name: 'Seated Calf Raise', pattern: 'calf', equipment: ['machine', 'dumbbell'], primary: 'Calves', cue: 'Slow tempo, hold the top contraction for a second.' },
 ]

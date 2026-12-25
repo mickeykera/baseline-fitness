@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 /* ------------------------------------------------------------------ icons */
 
@@ -62,8 +62,8 @@ export function Icon({ name, size = 18, className = '', stroke = 1.75 }: { name:
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <span className="brand" style={{ padding: 0 }}>
-      <span className="brand-mark">B</span>
-      {!compact && <span className="brand-name">Baseline<small>Evidence over noise</small></span>}
+      <span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>
+      {!compact && <span className="brand-name">Baseline</span>}
     </span>
   )
 }
@@ -82,7 +82,7 @@ export function Toaster() {
   useEffect(() => {
     toastListener = (t) => {
       setItems((prev) => [...prev, t])
-      setTimeout(() => setItems((prev) => prev.filter((x) => x.id !== t.id)), 2800)
+      setTimeout(() => setItems((prev) => prev.filter((x) => x.id !== t.id)), 4000)
     }
     return () => { toastListener = null }
   }, [])
@@ -99,7 +99,7 @@ export function Toaster() {
 
 /* ------------------------------------------------------------------ ring */
 
-export function Ring({ value, max, size = 132, stroke = 9, color = 'var(--navy)', track = 'var(--paper-2)', children }: {
+export function Ring({ value, max, size = 132, stroke = 9, color = 'var(--ink)', track = 'var(--paper-2)', children }: {
   value: number; max: number; size?: number; stroke?: number; color?: string; track?: string; children?: ReactNode
 }) {
   const r = (size - stroke) / 2
@@ -118,7 +118,7 @@ export function Ring({ value, max, size = 132, stroke = 9, color = 'var(--navy)'
   )
 }
 
-export function MacroBar({ label, value, max, unit = 'g', color = 'var(--navy)', digits = 0 }: {
+export function MacroBar({ label, value, max, unit = 'g', color = 'var(--ink)', digits = 0 }: {
   label: string; value: number; max: number; unit?: string; color?: string; digits?: number
 }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0
@@ -137,14 +137,30 @@ export function MacroBar({ label, value, max, unit = 'g', color = 'var(--navy)',
 /* ------------------------------------------------------------------ modal */
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const box = useRef<HTMLDivElement>(null)
+  // Read during render: an autofocused field inside would already have taken over.
+  const [before] = useState(() => document.activeElement as HTMLElement | null)
+  const close = useRef(onClose)
+  close.current = onClose
   useEffect(() => {
-    const fn = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    if (!box.current?.contains(document.activeElement)) box.current?.focus()
+    const fn = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { close.current(); return }
+      if (e.key !== 'Tab' || !box.current) return
+      // Keep keyboard focus inside the dialog.
+      const items = [...box.current.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select, textarea, summary')]
+        .filter((el) => el.offsetParent)
+      const first = items[0], last = items[items.length - 1]
+      const at = document.activeElement
+      if (e.shiftKey && (at === first || at === box.current)) { e.preventDefault(); last?.focus() }
+      else if (!e.shiftKey && at === last) { e.preventDefault(); first?.focus() }
+    }
     window.addEventListener('keydown', fn)
-    return () => window.removeEventListener('keydown', fn)
-  }, [onClose])
+    return () => { window.removeEventListener('keydown', fn); before?.focus() }
+  }, [])
   return (
     <div className="scrim" onClick={onClose} role="presentation">
-      <div className="modal" style={wide ? { width: 'min(680px, 100%)' } : undefined} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={box} tabIndex={-1} className="modal" style={wide ? { width: 'min(680px, 100%)' } : undefined} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={title}>
         <div className="row between" style={{ marginBottom: 18 }}>
           <h3>{title}</h3>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" size={17} /></button>
@@ -177,11 +193,19 @@ export function Empty({ icon = 'info', title, text }: { icon?: string; title: st
   )
 }
 
+/** Ties the label to a single control, or names a group of buttons. */
+function FieldLabel({ label, children }: { label: string; children: ReactNode }) {
+  const id = useId()
+  if (isValidElement<{ id?: string }>(children) && ['input', 'select', 'textarea'].includes(String(children.type))) {
+    return <><label htmlFor={children.props.id ?? id}>{label}</label>{cloneElement(children, { id: children.props.id ?? id })}</>
+  }
+  return <><span className="fl" id={id}>{label}</span><div role="group" aria-labelledby={id}>{children}</div></>
+}
+
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
     <div className="field">
-      <label>{label}</label>
-      {children}
+      <FieldLabel label={label}>{children}</FieldLabel>
       {hint && <span className="tiny dim">{hint}</span>}
     </div>
   )

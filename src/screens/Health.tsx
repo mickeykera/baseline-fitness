@@ -14,11 +14,11 @@ import { Empty, Field, Icon, Modal, Toggle } from '../ui'
 type ChartMetric = 'steps' | 'sleepMin' | 'activeKcal' | 'restingHr' | 'workoutMin'
 
 const METRICS: { id: ChartMetric; label: string; short: string; color: string; unit: string }[] = [
-  { id: 'steps', label: 'Steps', short: 'steps', color: 'var(--blue-deep)', unit: 'steps' },
-  { id: 'sleepMin', label: 'Sleep', short: 'sleep', color: 'var(--navy)', unit: 'min' },
-  { id: 'restingHr', label: 'Resting HR', short: 'RHR', color: 'var(--blue)', unit: 'bpm' },
-  { id: 'activeKcal', label: 'Active kcal', short: 'active', color: 'var(--periwinkle)', unit: 'kcal' },
-  { id: 'workoutMin', label: 'Workout', short: 'workout', color: '#1f8a70', unit: 'min' },
+  { id: 'steps', label: 'Steps', short: 'steps', color: 'var(--plate-blue)', unit: 'steps' },
+  { id: 'sleepMin', label: 'Sleep', short: 'sleep', color: 'var(--ink)', unit: 'min' },
+  { id: 'restingHr', label: 'Resting HR', short: 'RHR', color: 'var(--plate-yellow)', unit: 'bpm' },
+  { id: 'activeKcal', label: 'Active kcal', short: 'active', color: 'var(--plate-yellow)', unit: 'kcal' },
+  { id: 'workoutMin', label: 'Workout', short: 'workout', color: 'var(--plate-green)', unit: 'min' },
 ]
 
 const EMPTY_MANUAL = { date: todayISO(), steps: '', sleepH: '', restingHr: '', activeKcal: '', workoutMin: '' }
@@ -208,8 +208,7 @@ export function Health() {
     <div className="stack health-page" style={{ gap: 18 }}>
       <div className="page-head" style={{ marginBottom: 2 }}>
         <div>
-          <div className="eyebrow">Health</div>
-          <h1>Your phone already counts.</h1>
+          <h1>Health</h1>
           <div className="sub">Bring steps, sleep, workouts and bodyweight together with your training and food log — on this device.</div>
         </div>
         <div className="row wrap" style={{ gap: 8 }}>
@@ -270,7 +269,7 @@ export function Health() {
           <div className="row between health-toggle-row">
             <div>
               <div className="small strong">Import nutrition from health app</div>
-              <div className="tiny dim">Native sync can copy meals logged in Apple Health or Health Connect into Fuel.</div>
+              <div className="tiny dim">Native sync can copy meals logged in Apple Health or Health Connect into Food.</div>
             </div>
             <Toggle on={settings.importNutrition} onChange={toggleImportNutrition} label="Import nutrition from health app" />
           </div>
@@ -287,7 +286,7 @@ export function Health() {
 
         <div className="card pad health-quick">
           <div className="eyebrow no-rule">No data yet?</div>
-          <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400, marginTop: 5 }}>Try it with sample data</h3>
+          <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 700, marginTop: 5 }}>Try it with sample data</h3>
           <p className="small dim" style={{ marginTop: 5 }}>
             Loads four weeks of realistic steps, sleep, resting heart rate, active energy and workouts so you can explore charts on any device.
           </p>
@@ -345,7 +344,7 @@ export function Health() {
             <div className="row between wrap" style={{ gap: 10, marginBottom: 12 }}>
               <div>
                 <div className="eyebrow no-rule">Last 14 days</div>
-                <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 400, marginTop: 3 }}>{activeMetric.label}</h3>
+                <h3 style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 700, marginTop: 3 }}>{activeMetric.label}</h3>
               </div>
               <div className="seg wrap-seg">
                 {METRICS.map((m) => (

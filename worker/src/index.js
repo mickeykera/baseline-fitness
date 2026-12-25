@@ -111,9 +111,9 @@ async function chat(request, env, cors) {
         },
         contents,
         generationConfig: {
-          temperature: 0.6,
-          maxOutputTokens: pro ? 1400 : 900,
-          topP: 0.95,
+          // Thinking tokens count against this cap, so it needs headroom.
+          maxOutputTokens: pro ? 3072 : 2048,
+          thinkingConfig: { thinkingLevel: 'low' },
         },
         safetySettings: [
           { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
@@ -177,8 +177,8 @@ function bearer(request) {
 
 function modelFor(tier, env) {
   return tier === 'pro'
-    ? (env.GEMINI_MODEL_PRO || 'gemini-2.5-pro')
-    : (env.GEMINI_MODEL_FREE || 'gemini-2.5-flash')
+    ? (env.GEMINI_MODEL_PRO || 'gemini-3.8-flash')
+    : (env.GEMINI_MODEL_FREE || 'gemini-3.5-flash-lite')
 }
 
 async function license(request, env, cors) {

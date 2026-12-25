@@ -5,6 +5,8 @@ import {
   type Profile, type Goal, type Units,
 } from '../lib'
 import { useApp } from '../store'
+import { MacroBarbell, Notices, Working } from '../evidence'
+import { energyFor } from '../science'
 import { Field, Icon, Logo } from '../ui'
 
 interface Form {
@@ -28,14 +30,30 @@ const GOALS: { id: Goal; title: string; desc: string }[] = [
   { id: 'strength', title: 'Get stronger', desc: 'Heavy compounds and low rep ranges.' },
 ]
 
+const DEFAULT_FORM: Form = {
+  name: '', sex: 'male', age: 30, height: 175, weight: 75, units: 'metric',
+  goal: 'fat', experience: 'beginner', days: 3, equipment: 'gym', activity: 'light',
+}
+
+/** Start from the details already entered in the calculator on the home page. */
+function initialForm(): Form {
+  try {
+    const raw = sessionStorage.getItem('baseline.prefill')
+    if (!raw) return DEFAULT_FORM
+    const { heightCm, weightKg, ...p } = JSON.parse(raw) as Profile
+    return {
+      ...DEFAULT_FORM, ...p,
+      height: Math.round((p.units === 'metric' ? heightCm : heightCm / 2.54) * 10) / 10,
+      weight: Math.round(kgToDisplay(weightKg, p.units) * 10) / 10,
+    }
+  } catch { return DEFAULT_FORM }
+}
+
 export function Onboarding() {
   const { update, go, toast } = useApp()
   const [step, setStep] = useState(0)
   const [plan, setPlan] = useState<ReturnType<typeof generatePlan> | null>(null)
-  const [form, setForm] = useState<Form>({
-    name: '', sex: 'male', age: 30, height: 175, weight: 75, units: 'metric',
-    goal: 'fat', experience: 'beginner', days: 3, equipment: 'gym', activity: 'light',
-  })
+  const [form, setForm] = useState<Form>(initialForm)
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }))
 
@@ -94,7 +112,8 @@ export function Onboarding() {
       plan: generated,
       weights: s.weights.length ? s.weights : [{ date: todayISO(), kg: p.weightKg }],
     }))
-    toast('Plan ready. Let’s train.', 'blue')
+    sessionStorage.removeItem('baseline.prefill')
+    toast('Your plan is ready', 'blue')
     go({ name: 'app', tab: 'today' })
   }
 
@@ -106,7 +125,7 @@ export function Onboarding() {
         <button className="brand" style={{ background: 'none', border: 0, padding: 0 }} onClick={() => go({ name: 'landing' })}>
           <Logo />
         </button>
-        <div className="ob-progress" aria-label={`Step ${progress} of 3`}>
+        <div className="ob-progress" role="img" aria-label={`Step ${progress} of 3`}>
           {[0, 1, 2].map((i) => <i key={i} className={i < progress ? 'on' : ''} />)}
         </div>
       </div>
@@ -115,9 +134,9 @@ export function Onboarding() {
         <div className="onboard-card">
           {step === 0 && (
             <div>
-              <div className="eyebrow">Step 1 of 3 · The goal</div>
-              <h2 style={{ marginTop: 14 }}>What are you here to change?</h2>
-              <p className="qsub">One primary goal. You can change it later — the numbers recalculate.</p>
+              <div className="eyebrow">Step 1 of 3</div>
+              <h2 style={{ marginTop: 14 }}>What is your main goal?</h2>
+              <p className="qsub">You can change it later and your plan will update.</p>
               <div className="option-grid">
                 {GOALS.map((g) => (
                   <button key={g.id} className={`option ${form.goal === g.id ? 'on' : ''}`} onClick={() => set('goal', g.id)}>
@@ -131,9 +150,9 @@ export function Onboarding() {
 
           {step === 1 && (
             <div>
-              <div className="eyebrow">Step 2 of 3 · The inputs</div>
-              <h2 style={{ marginTop: 14 }}>The numbers behind the numbers.</h2>
-              <p className="qsub">Used for energy and protein targets. Stored only on this device.</p>
+              <div className="eyebrow">Step 2 of 3</div>
+              <h2 style={{ marginTop: 14 }}>A few details about you</h2>
+              <p className="qsub">We use these to work out your calories and protein. They stay on this device.</p>
 
               <div className="stack" style={{ marginTop: 24 }}>
                 <div className="row between wrap">
@@ -170,16 +189,16 @@ export function Onboarding() {
                       onChange={(e) => set('weight', Number(e.target.value))} />
                   </Field>
                 </div>
-                <p className="tiny dim">Energy maths uses the Mifflin–St Jeor equation. It is an estimate, not a verdict — the weekly trend refines it.</p>
+                <p className="tiny dim">These calculations were not designed for pregnancy or breastfeeding. Please ask your doctor or midwife instead.</p>
               </div>
             </div>
           )}
 
           {step === 2 && (
             <div>
-              <div className="eyebrow">Step 3 of 3 · The constraints</div>
-              <h2 style={{ marginTop: 14 }}>Build it around your real week.</h2>
-              <p className="qsub">The best split is the one you can actually complete.</p>
+              <div className="eyebrow">Step 3 of 3</div>
+              <h2 style={{ marginTop: 14 }}>Fit it to your week</h2>
+              <p className="qsub">Pick what you can keep up most weeks.</p>
 
               <div className="stack" style={{ marginTop: 22 }}>
                 <Field label="Training experience">
@@ -219,31 +238,14 @@ export function Onboarding() {
 
           {step === 3 && plan && (
             <div>
-              <div className="eyebrow">Your plan</div>
-              <h2 style={{ marginTop: 12 }}>{form.name ? `${form.name}, this is` : 'This is'} your baseline.</h2>
+              <h2 style={{ marginTop: 12 }}>{form.name ? `${form.name}, your` : 'Your'} plan is ready</h2>
               <p className="qsub">{plan.summary}</p>
-              <p className="tiny dim" style={{ marginTop: 8, maxWidth: '72ch', lineHeight: 1.55 }}>
-                <Icon name="info" size={12} /> Exercise selection follows your goal, experience, equipment and
-                training days. Body measurements set calories and macros, not which movements you do.
-              </p>
-
-              <div className="grid three keep" style={{ marginTop: 22 }}>
-                <div className="stat" style={{ background: 'var(--ink)', color: 'var(--paper)', borderColor: 'var(--ink)' }}>
-                  <div className="k" style={{ color: 'rgba(255,255,255,0.5)' }}>Calories</div>
-                  <div className="v">{plan.calories.toLocaleString()}<small style={{ color: 'rgba(255,255,255,0.5)' }}> kcal</small></div>
-                  <div className="d" style={{ color: 'rgba(255,255,255,0.5)' }}>TDEE ≈ {plan.tdee.toLocaleString()}</div>
-                </div>
-                <div className="stat">
-                  <div className="k">Protein</div>
-                  <div className="v">{plan.protein}<small> g</small></div>
-                  <div className="d">{(plan.protein / displayToKg(form.weight, form.units)).toFixed(1)} g/kg</div>
-                </div>
-                <div className="stat">
-                  <div className="k">Carbs / fat</div>
-                  <div className="v" style={{ fontSize: 22 }}>{plan.carbs} / {plan.fat}<small> g</small></div>
-                  <div className="d">{plan.fiber} g fibre</div>
-                </div>
-              </div>
+              <div className="plan-bar"><MacroBarbell energy={energyFor(profileOf())} /></div>
+              <Notices ids={plan.notices} />
+              <details className="how" style={{ marginTop: 14 }}>
+                <summary>How we worked this out</summary>
+                <Working profile={profileOf()} energy={energyFor(profileOf())} />
+              </details>
 
               <div className="card flat" style={{ marginTop: 12, padding: '6px 16px 12px' }}>
                 {plan.days.map((d) => (
@@ -252,7 +254,7 @@ export function Onboarding() {
                       <div style={{ fontWeight: 600, fontSize: 14 }}>{d.name}</div>
                       <div className="tiny dim">{d.focus}</div>
                     </div>
-                    <div className="tiny dim mono">{d.exercises.length} movements · {d.exercises.reduce((n, e) => n + e.sets, 0)} sets</div>
+                    <div className="tiny dim mono">{d.exercises.length} exercises, {d.exercises.reduce((n, e) => n + e.sets, 0)} sets</div>
                   </div>
                 ))}
               </div>

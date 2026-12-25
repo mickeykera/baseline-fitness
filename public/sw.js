@@ -1,11 +1,13 @@
 /* Baseline service worker — offline app shell for the web/PWA build.
    Native shells (Capacitor/Tauri) ship the assets locally already. */
 
-const CACHE = 'baseline-v1.4'
+// The build fills in both of these (see vite.config.ts).
+const CACHE = 'baseline-__BUILD__'
+const ASSETS = [/* __ASSETS__ */]
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './privacy.html']
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()))
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll([...CORE, ...ASSETS])).then(() => self.skipWaiting()))
 })
 
 self.addEventListener('activate', (event) => {

@@ -1,6 +1,7 @@
 import {
-  EXERCISES, SPLITS, pickExercise, slotsFor, type DayType, type Pattern,
+  EXERCISES, HOLD_RANGE, SPLITS, pickExercise, slotsFor, type DayType, type Exercise, type Pattern,
 } from './data'
+import { ENGINE_VERSION, energyFor, type NoticeId } from './science'
 
 /* ------------------------------------------------------------------ types */
 
@@ -24,6 +25,8 @@ export interface Profile {
   equipment: Equipment
   activity: Activity
   units: Units
+  /** Maintenance measured from this person's own logs, once they accept it. */
+  measuredTdee?: number
 }
 
 export interface PlanExercise {
@@ -42,6 +45,11 @@ export interface PlanDay {
 }
 
 export interface Plan {
+  /** Missing on plans saved before the maths was versioned. */
+  engine?: number
+  notices?: NoticeId[]
+  /** Set when someone keeps their numbers, so we stop asking for a while. */
+  keptOn?: string
   createdAt: string
   bmr: number
   tdee: number
@@ -385,7 +393,7 @@ function hydrate(parsed: Partial<AppState> | null | undefined): AppState {
     mealTemplates: Array.isArray(parsed?.mealTemplates) ? parsed.mealTemplates : [],
     healthDays,
     health: { ...DEFAULT_HEALTH_SETTINGS, ...(parsed?.health || {}) },
-    ai: { ...DEFAULT_AI, ...(parsed?.ai || {}) },
+    ai: { ...DEFAULT_AI, ...(parsed?.ai || {}), model: currentModel(parsed?.ai?.model ?? '') },
     subscription: { ...DEFAULT_SUBSCRIPTION, ...(parsed?.subscription || {}) },
     aiUsage: { ...DEFAULT_AI_USAGE, ...(parsed?.aiUsage || {}) },
   }
@@ -538,10 +546,6 @@ export function importState(raw: string): AppState {
 
 /* ---------------------------------------------------------------- planner */
 
-const ACTIVITY_FACTOR: Record<Activity, number> = {
-  sedentary: 1.2, light: 1.375, moderate: 1.55, high: 1.725,
-}
-
 const GOAL_META: Record<Goal, { label: string; blurb: string }> = {
   fat: { label: 'Fat loss', blurb: 'Keep muscle, lose fat at a sustainable pace' },
   muscle: { label: 'Build muscle', blurb: 'Lean surplus, progressive overload, enough protein' },
@@ -552,27 +556,8 @@ const GOAL_META: Record<Goal, { label: string; blurb: string }> = {
 export const GOAL_LABEL = (g: Goal) => GOAL_META[g].label
 export const GOAL_BLURB = (g: Goal) => GOAL_META[g].blurb
 
-export function bmrOf(p: Profile): number {
-  const base = 10 * p.weightKg + 6.25 * p.heightCm - 5 * p.age
-  return Math.round(base + (p.sex === 'male' ? 5 : -161))
-}
-
 export function generatePlan(p: Profile): Plan {
-  const bmr = bmrOf(p)
-  const tdee = Math.round(bmr * ACTIVITY_FACTOR[p.activity])
-
-  let calories = tdee
-  if (p.goal === 'fat') calories = Math.round(Math.max(tdee * 0.8, bmr * 1.15))
-  if (p.goal === 'muscle') calories = Math.round(tdee * 1.1)
-  if (p.goal === 'strength') calories = Math.round(tdee * 1.05)
-
-  const proteinPerKg = p.goal === 'fat' ? 2.2 : p.goal === 'muscle' ? 1.8 : 2.0
-  const protein = Math.round(p.weightKg * proteinPerKg)
-  const fatPct = p.goal === 'fat' ? 0.28 : 0.25
-  const fat = Math.round((calories * fatPct) / 9)
-  const carbs = Math.max(60, Math.round((calories - protein * 4 - fat * 9) / 4))
-  const fiber = Math.round((calories / 1000) * 14)
-  const waterMl = Math.round(p.weightKg * 35)
+  const e = energyFor(p)
 
   const daysWanted = Math.max(1, Math.min(6, p.days))
   const spec = SPLITS[daysWanted]
@@ -591,13 +576,16 @@ export function generatePlan(p: Profile): Plan {
       const compound = !!ex.compound
       const isIso = !compound || pattern === 'core' || pattern === 'shoulder' || pattern === 'arms' || pattern === 'calf'
       const reps: [number, number] =
-        p.goal === 'strength' && compound ? [4, 6]
+        p.goal === 'strength' && compound ? (p.experience === 'beginner' ? [5, 8] : [4, 6])
           : p.goal === 'strength' ? [8, 10]
             : p.goal === 'muscle' && compound ? [6, 10]
               : p.goal === 'muscle' ? [10, 15]
                 : p.goal === 'fat' ? [10, 15]
                   : p.goal === 'recomp' && compound ? [8, 12]
                     : [10, 15]
+      if (ex.hold) {
+        return { exerciseId: ex.id, pattern, sets: isoSets, repMin: HOLD_RANGE[0], repMax: HOLD_RANGE[1] }
+      }
       return {
         exerciseId: ex.id,
         pattern,
@@ -609,17 +597,55 @@ export function generatePlan(p: Profile): Plan {
     return { name: d.name, type: d.type, focus: d.focus, exercises }
   })
 
-  const pace = p.goal === 'fat'
-    ? `about ${Math.max(0.25, Math.min(0.75, (tdee - calories) / 7700 * 7)).toFixed(2)} kg/week`
-    : p.goal === 'muscle' ? '0.1–0.25% of bodyweight per week'
-      : 'a slow, measurable trend over 8–12 weeks'
+  const kg = Math.abs(e.kgPerWeek)
+  const pace = e.change < 0
+    ? `about ${kg.toFixed(2)} kg a week to start`
+    : e.change > 0 ? `up to ${kg.toFixed(2)} kg a week gained` : 'weight held steady'
 
   return {
+    engine: ENGINE_VERSION,
     createdAt: new Date().toISOString(),
-    bmr, tdee, calories, protein, carbs, fat, fiber, waterMl,
+    bmr: e.bmr, tdee: e.tdee, calories: e.calories,
+    protein: e.protein, carbs: e.carbs, fat: e.fat, fiber: e.fiber, waterMl: e.waterMl,
+    notices: e.notices,
     days,
-    summary: `${GOAL_META[p.goal].label} · ${calories.toLocaleString()} kcal · ${daysWanted} training days · ${pace}`,
+    summary: `${GOAL_META[p.goal].label} · ${e.calories.toLocaleString()} kcal · ${daysWanted} training ${daysWanted === 1 ? 'day' : 'days'} · ${pace}`,
   }
+}
+
+/** Rep or second range for whatever exercise ends up in a slot. */
+export function repRange(ex: Pick<Exercise, 'hold'> | undefined, pe: { repMin: number; repMax: number }): [number, number] {
+  if (ex?.hold) return HOLD_RANGE
+  // The slot was planned for a timed hold but now has a counted exercise.
+  if (pe.repMin === HOLD_RANGE[0] && pe.repMax === HOLD_RANGE[1]) return [10, 15]
+  return [pe.repMin, pe.repMax]
+}
+
+/** Seconds of rest: long enough to keep the next set strong. */
+export function restSeconds(ex: Pick<Exercise, 'compound'> | undefined, goal: Goal): number {
+  return ex?.compound ? (goal === 'strength' ? 180 : 120) : 75
+}
+
+export function sessionMinutes(day: PlanDay, goal: Goal): number {
+  const seconds = day.exercises.reduce((n, pe) => {
+    const ex = EXERCISES.find((x) => x.id === pe.exerciseId)
+    return n + pe.sets * (45 + restSeconds(ex, goal))
+  }, 0)
+  return Math.round((5 + seconds / 60) / 5) * 5
+}
+
+const MUSCLE_OF: Record<Pattern, string> = {
+  pushH: 'Chest', pullH: 'Back', pullV: 'Back', pushV: 'Shoulders', shoulder: 'Shoulders',
+  squat: 'Quads', lunge: 'Quads', hinge: 'Glutes and hamstrings', arms: 'Arms', core: 'Core', calf: 'Calves',
+}
+
+/** Direct weekly sets per muscle. Indirect work is not counted. */
+export function weeklySets(plan: Pick<Plan, 'days'>): { muscle: string; sets: number }[] {
+  const out = new Map<string, number>()
+  for (const d of plan.days) for (const e of d.exercises) {
+    out.set(MUSCLE_OF[e.pattern], (out.get(MUSCLE_OF[e.pattern]) ?? 0) + e.sets)
+  }
+  return [...out].map(([muscle, sets]) => ({ muscle, sets })).sort((a, b) => b.sets - a.sets)
 }
 
 /* --------------------------------------------------------------- nutrition */
@@ -775,28 +801,38 @@ export function suggestionFor(
   sessions: Session[],
   repMin: number,
   repMax: number,
+  hold = false,
 ): { weight: number | null; reps: number; note: string } {
-  let last: { weight: number; reps: number } | null = null
-  for (let i = sessions.length - 1; i >= 0; i--) {
-    const ex = sessions[i].exercises.find((e) => e.exerciseId === exerciseId)
-    if (ex) {
-      const done = ex.sets.filter((s) => s.done)
-      if (done.length) {
-        last = done[done.length - 1]
-        break
-      }
-    }
+  let done: SetLog[] = []
+  for (let i = sessions.length - 1; i >= 0 && !done.length; i--) {
+    done = sessions[i].exercises.find((e) => e.exerciseId === exerciseId)?.sets.filter((s) => s.done) ?? []
   }
-  if (!last) return { weight: null, reps: repMin, note: 'First time — pick a load you could do 2 reps past the target.' }
-  if (last.weight <= 0) {
-    return { weight: 0, reps: last.reps + 1, note: 'Bodyweight — add a rep, then slow the lowering phase.' }
+  if (!done.length) {
+    return hold
+      ? { weight: null, reps: repMin, note: 'First time. Hold until your form starts to slip.' }
+      : { weight: null, reps: repMin, note: 'First time. Pick a load you could lift for 2 more reps than the target.' }
   }
-  if (last.reps >= repMax) {
+  // Judge the heaviest load used, and the weakest set done with it.
+  const weight = Math.max(...done.map((s) => s.weight))
+  const reps = Math.min(...done.filter((s) => s.weight === weight).map((s) => s.reps))
+  const topped = reps >= repMax
+
+  if (hold) {
+    return topped
+      ? { weight, reps: repMax, note: 'You reached the top time. Try a harder variation or add load.' }
+      : { weight, reps: Math.min(repMax, reps + 5), note: 'Add 5 seconds to every set.' }
+  }
+  if (weight <= 0) {
+    return topped
+      ? { weight: 0, reps: reps + 1, note: 'Add a rep, lower more slowly, or swap to a harder variation.' }
+      : { weight: 0, reps: reps + 1, note: 'Body weight. Add one rep to every set.' }
+  }
+  if (topped) {
     // Always move up at least one 2.5 kg step: 2.5% of a light load rounds back to the same weight.
-    const next = Math.max(Math.round((last.weight * 1.025) / 2.5) * 2.5, last.weight + 2.5)
-    return { weight: next, reps: repMin, note: `All reps hit the top of the range — add load, restart at ${repMin}.` }
+    const next = Math.max(Math.round((weight * 1.025) / 2.5) * 2.5, weight + 2.5)
+    return { weight: next, reps: repMin, note: `Every set reached ${repMax}. Add load and restart at ${repMin}.` }
   }
-  return { weight: last.weight, reps: last.reps + 1, note: 'Same load, one more rep than last time. Double progression.' }
+  return { weight, reps: Math.max(repMin, reps + 1), note: `Same load. Add load once every set reaches ${repMax}.` }
 }
 
 /* ------------------------------------------------------------------- coach */
@@ -824,13 +860,13 @@ export const PROVIDER_META: Record<Provider, { name: string; cost: string; note:
     name: 'Google Gemini',
     cost: 'Free tier — no card',
     note: 'AI Studio key. Flash models have a generous daily free allowance.',
-    models: ['gemini-2.5-flash', 'gemini-2.5-pro'],
+    models: ['gemini-3.5-flash-lite', 'gemini-3.8-flash'],
   },
   groq: {
     name: 'Groq',
     cost: 'Free tier — no card',
-    note: 'Very fast Llama models. Free rate limits reset daily.',
-    models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'],
+    note: 'Very fast open models. Free rate limits reset daily.',
+    models: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'],
   },
   openrouter: {
     name: 'OpenRouter',
@@ -844,6 +880,18 @@ export const PROVIDER_META: Record<Provider, { name: string; cost: string; note:
     note: 'No key and no cloud. Needs Ollama running with OLLAMA_ORIGINS set.',
     models: ['llama3.2', 'qwen2.5:7b', 'mistral'],
   },
+}
+
+/** Models their providers have switched off, mapped to the current equivalent. */
+const RETIRED_MODELS: Record<string, string> = {
+  'gemini-2.5-flash': 'gemini-3.5-flash-lite',
+  'gemini-2.5-pro': 'gemini-3.8-flash',
+  'llama-3.3-70b-versatile': 'openai/gpt-oss-120b',
+  'llama-3.1-8b-instant': 'openai/gpt-oss-20b',
+}
+
+export function currentModel(model: string): string {
+  return RETIRED_MODELS[model] ?? model
 }
 
 export function defaultModel(p: Provider): string {
@@ -877,14 +925,15 @@ ${health.avgSteps != null ? `Average steps: ${Math.round(health.avgSteps)}/day. 
   return `You are Baseline Coach, an evidence-based strength, physique and nutrition coach.
 You are direct, specific and practical. You are not a doctor or dietitian; flag pain, injury, pregnancy, eating disorders or medical conditions and tell the person to see a qualified professional.
 Answer the actual question first, then explain the why. Default to 3–6 short sentences or a short list. Use the user's own numbers below; never invent data. If a number is missing, say so and give the rule of thumb.
-When programming, stay inside their equipment, weekly days and goal. Prefer compound movements, double progression (add reps, then load), 0–3 reps in reserve, and 10–20 hard sets per muscle per week. Do not program around pain you cannot assess.
+When programming, stay inside their equipment, weekly days and goal. Prefer compound movements, double progression (add reps, then load), 0–3 reps in reserve, at least 10 weekly sets per muscle for growth, and heavy loads (80% of 1RM or more) for 2–3 sets when the goal is strength. Do not program around pain you cannot assess.
+Accuracy rules: use the targets below exactly and do not recalculate them. Never state a study, statistic or citation unless it appears in this prompt. Say when evidence is weak or when you are giving a rule of thumb. Never recommend a deficit to anyone under 18, pregnant, breastfeeding, underweight or describing disordered eating. Never recommend eating below 1,200 kcal (women) or 1,500 kcal (men), or any prescription or banned drug.
 If the question is vague, make one reasonable assumption, state it, and give a concrete next step. Do not pad answers with warnings or repeat the question.
 
 USER PROFILE
 Name: ${profile.name || 'Athlete'}; sex ${profile.sex}; age ${profile.age}; ${profile.heightCm} cm; ${profile.weightKg} kg; goal ${GOAL_META[profile.goal].label}; experience ${profile.experience}; ${profile.days} days/week; equipment ${profile.equipment}; daily activity ${profile.activity}; units ${profile.units}.
 
 CURRENT TARGETS
-${plan.calories} kcal, ${plan.protein} g protein, ${plan.carbs} g carbs, ${plan.fat} g fat, ${plan.fiber} g fibre, ${plan.waterMl} ml water. Estimated BMR ${plan.bmr} kcal, TDEE ${plan.tdee} kcal.
+${plan.calories} kcal, ${plan.protein} g protein, ${plan.carbs} g carbs, ${plan.fat} g fat, ${plan.fiber} g fibre, ${plan.waterMl} ml water. Estimated resting energy ${plan.bmr} kcal, maintenance ${plan.tdee} kcal${profile.measuredTdee ? ' (measured from their logs)' : ' (equation estimate, often 10% off or more)'}.
 Today so far: ${today.kcal} kcal, ${today.protein} g protein, ${today.carbs} g carbs, ${today.fat} g fat, ${today.fiber.toFixed(0)} g fibre. Remaining: ${Math.max(0, plan.calories - today.kcal)} kcal, ${Math.max(0, plan.protein - today.protein)} g protein.${healthLine}
 
 TRAINING PLAN (${plan.days.length} days)
@@ -920,7 +969,26 @@ function offlineAnswer(
   const last = sessions[sessions.length - 1]
   const name = profile.name ? `, ${profile.name}` : ''
 
-  const has = (...words: string[]) => words.some((w) => q.includes(w))
+  // Match from the start of a word, so "ill" never fires on "will" or "still".
+  const has = (...words: string[]) => words.some((w) =>
+    new RegExp(`(^|[^a-z])${w.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${w.endsWith(' ') ? '([^a-z]|$)' : ''}`).test(q))
+
+  // Safety questions come before everything else, whatever other words they contain.
+  if (has('chest pain', 'chest tight', 'faint', 'passed out', 'blacked out', 'can\'t breathe', 'cannot breathe', 'heart attack', 'palpitation')) {
+    return `Stop training now. Chest pain, fainting or trouble breathing can be an emergency, so call your local emergency number or get to urgent care. Don't train again until a doctor has cleared you.`
+  }
+  if (has('anorexi', 'bulimi', 'purg', 'binge', 'eating disorder', 'throw up', 'starve', 'starving myself', 'laxative')) {
+    return `I'm glad you brought this up. It isn't something a calorie target can help with, and tracking can make it harder. Please put the numbers aside for now and talk to a doctor, a dietitian or someone you trust. If you feel unsafe, contact your local emergency number or a crisis line today.`
+  }
+  if (has('pregnan', 'postpartum', 'breastfeed', 'breast feed', 'miscarr')) {
+    return `Please don't use this app's calorie targets while you are pregnant or breastfeeding. They were not designed for it, and a deficit is not appropriate without medical advice.\n\nMany people keep training through pregnancy, but clear your plan with your doctor or midwife first. Avoid maximal lifts and holding your breath, and stop and get help for bleeding, dizziness, chest pain, fluid loss or reduced movement from your baby.`
+  }
+  if (has('pain', 'hurt', 'injur', 'numb', 'swollen', 'sprain', 'tore ', 'torn')) {
+    return `I can't diagnose pain${name}. If it is sharp, swollen, numb, getting worse or changes how you move, stop that exercise and see a doctor or physio.\n\nIf it is mild and familiar, use a lighter load and only the range that stays comfortable, or swap to another exercise with the same movement in Train. Keep training the areas that feel fine.`
+  }
+  if (profile.age < 18 && has('lose', 'cut', 'deficit', 'diet', 'fast', 'calorie', 'lean', 'shred', 'supplement', 'creatine')) {
+    return `Because you are under 18, I won't suggest a calorie deficit or supplements. Your body still needs energy to grow. Train with good technique, eat regular meals and sleep well. If your weight worries you, talk to a parent and a doctor or dietitian.`
+  }
 
   if (has('plateau', 'stuck', 'not losing', 'no progress', 'stopped losing', 'not seeing')) {
     return `Plateaus are usually a measurement problem before they are a physiology problem${name}.\n\n1. Check the trend, not one weigh-in: compare this week's average to the average 2–3 weeks ago.\n2. If the weight hasn't moved in 3 weeks and you're logging food honestly, drop ~150 kcal from carbs or add 1,500–2,000 steps a day.\n3. If lifts are also flat, you may be under-recovering — sleep and protein first (target ${plan.protein} g/day), then add a deload week.\n\nYour current target is ${plan.calories} kcal. Don't cut harder than ~20% below TDEE (${plan.tdee} kcal); that's where muscle loss and adherence both get worse.`
@@ -932,10 +1000,10 @@ function offlineAnswer(
     return `For ${GOAL_META[profile.goal].label.toLowerCase()}, cardio is a tool — not the whole plan.${healthLine}\n\nStart with 7,000–9,000 steps/day. Keep 2–3 easy Zone 2 sessions of 25–40 minutes, and put hard intervals on non-leg days or after lifting. Walking is the most fatigue-efficient option because it barely touches recovery. Your strength plan has ${plan.days.length} lifting days; don't add so much cardio that your lifts stall.`
   }
   if (has('protein', 'how much protein')) {
-    return `You're targeting ${plan.protein} g of protein per day (about ${(plan.protein / profile.weightKg).toFixed(1)} g/kg). That's solidly in the evidence-supported range for ${GOAL_META[profile.goal].label.toLowerCase()}.\n\nSpread it over 3–4 meals of ~${Math.round(plan.protein / 4)} g. Easy anchors: Greek yogurt (~10 g/100 g), chicken (~25 g/100 g), eggs (~6 g each), tofu (~12 g/100 g), whey (~24 g/scoop). You have ${remainingProtein} g left today.`
+    return `You're targeting ${plan.protein} g of protein per day (about ${(plan.protein / profile.weightKg).toFixed(1)} g/kg). In 49 trials, muscle gain levelled off at about 1.6 g/kg a day, so more than your target is optional.\n\nSpread it over 3–4 meals of ~${Math.round(plan.protein / 4)} g. Easy anchors: Greek yogurt (~10 g/100 g), cooked chicken breast (~31 g/100 g), eggs (~6 g each), tofu (~12 g/100 g), whey (~24 g/scoop). You have ${remainingProtein} g left today.`
   }
   if (has('lose fat', 'lose weight', 'fat loss', 'cutting', 'get lean', 'drop fat', 'body fat', 'shred')) {
-    return `For fat loss, protect muscle while the scale trends down${name}. Keep protein at ${plan.protein} g and a moderate deficit around ${plan.calories} kcal — roughly ${Math.max(0, plan.tdee - plan.calories)} kcal below your estimated maintenance.\n\nLift ${plan.days.length}×/week with the same effort, walk 7,000–10,000 steps a day, and judge progress on the 7-day average over 3 weeks. A loss of 0.4–0.8% of bodyweight per week is sustainable; faster usually costs muscle, training quality or adherence.`
+    return `For fat loss, protect muscle while the scale trends down${name}. Keep protein at ${plan.protein} g and a moderate deficit around ${plan.calories} kcal — roughly ${Math.max(0, plan.tdee - plan.calories)} kcal below your estimated maintenance.\n\nLift ${plan.days.length}×/week with the same effort, walk 7,000–10,000 steps a day, and judge progress on the 7-day average over 3 weeks. Around 0.5–1% of bodyweight per week is the usual upper range for keeping muscle, and slower is fine; faster usually costs muscle, training quality or adherence.`
   }
   if (has('gain weight', 'bulk', 'surplus', 'build muscle', 'put on muscle', 'size')) {
     return `To build muscle, keep the surplus small${name}. Your target is ${plan.calories} kcal with ${plan.protein} g protein — roughly ${Math.max(0, plan.calories - plan.tdee)} kcal above maintenance.\n\nA gain of 0.1–0.25% of bodyweight per week is enough for most lifters. Progress load or reps on the main lifts, sleep 7–9 hours, and review the weekly average. If the scale climbs faster than that for 3 weeks, trim ~150 kcal from carbs or fat.`
@@ -965,7 +1033,7 @@ function offlineAnswer(
     return `Short sessions work if you keep the big movements. Do 2 compounds (3 sets each) + 1 accessory (2 sets), resting 90–120 seconds, and stop there — 25 minutes is enough.\n\nWith your ${plan.days.length}-day split, don't add extra days; just make each one count. A 20-minute session logged beats a perfect session planned.`
   }
   if (has('weight', 'scale', 'weigh', 'water weight')) {
-    return `Daily weight is 60% noise. Weigh most mornings after the bathroom, before food, and judge only the 7-day average. Normal swings: 1–2 kg from sodium, carbs and stress.\n\nFor ${GOAL_META[profile.goal].label.toLowerCase()}, expect roughly ${profile.goal === 'fat' ? '0.4–0.8% of bodyweight per week' : profile.goal === 'muscle' ? '0.1–0.25% per week' : 'a slow recomp over 8–12 weeks'}. If the 3-week trend is flat, adjust food or steps — not the plan every week.`
+    return `Daily weight is mostly noise. Weigh most mornings after the bathroom, before food, and judge only the 7-day average. Normal swings: 1–2 kg from sodium, carbs and stress.\n\nFor ${GOAL_META[profile.goal].label.toLowerCase()}, expect roughly ${profile.goal === 'fat' ? 'up to 0.5–1% of bodyweight per week' : profile.goal === 'muscle' ? '0.1–0.25% per week' : 'a slow recomp over 8–12 weeks'}. If the 3-week trend is flat, adjust food or steps — not the plan every week.`
   }
   if (has('shoulder', 'delt', 'overhead')) {
     return `Add shoulder volume after the big presses${name}, not before them. Two sets of lateral raises 2–3×/week is a good start — lead with the elbows, stop at shoulder height, and keep the load light enough that the last rep looks like the first.\n\nIf a press hurts overhead, switch to a neutral-grip dumbbell press or a landmine press at a 45° angle. Sharp pain is a stop sign, not a cue.`
@@ -980,7 +1048,7 @@ function offlineAnswer(
     return `You're on a ${plan.days.length}-day split: ${plan.days.map((d) => d.name).join(', ')}. It's built around ${plan.days.length <= 3 ? 'full-body frequency' : 'a balanced push/pull/legs structure'} and your ${profile.equipment} setup.\n\nRun it for at least 8 weeks before changing the structure. Progress load or reps first, then add a set, then consider a different split. The best split is the one you can repeat.`
   }
   if (has('bench', 'bench press')) {
-    return `Bench progress is usually a technique and frequency problem before it is a programme problem${name}.\n\nBench 2–3×/week: one heavier day in the 4–6 rep range, one moderate day at 6–10, and keep 1–2 reps in reserve. Pull your shoulder blades back and down, keep the bar over the mid-foot, and touch the same spot every rep. Add 1–2.5 kg only when all sets hit the top of the range with clean form.\n\nIf the bar stalls halfway, add a close-grip or pin press for 2–3 sets of 6–8. If it stalls off the chest, add a paused bench for 3 sets of 3–5.`
+    return `Bench progress is usually a technique and frequency problem before it is a programme problem${name}.\n\nBench 2–3×/week: one heavier day in the 4–6 rep range, one moderate day at 6–10, and keep 1–2 reps in reserve. Pull your shoulder blades back and down, keep your forearms vertical under the bar, and touch the same spot on your chest every rep. Add 1–2.5 kg only when all sets hit the top of the range with clean form.\n\nIf the bar stalls halfway, add a close-grip or pin press for 2–3 sets of 6–8. If it stalls off the chest, add a paused bench for 3 sets of 3–5.`
   }
   if (has('squat', 'deadlift', 'hinge')) {
     return `For squats and deadlifts, the fastest fix is usually a smaller range you can own${name}. Reduce the load by 10–20%, film one set from the side, and stop the set when your back position changes.\n\nSquat: brace before you descend, knees track over the toes, and drive the floor away. Deadlift: bar over mid-foot, pull the slack out, then push the floor down. Add load weekly only while every rep looks the same. Sharp back or knee pain is a stop sign — get it assessed.`
@@ -998,7 +1066,7 @@ function offlineAnswer(
     return `For chest growth, cover a press and a fly${name}: one horizontal press (bench or dumbbell press) for 3–4 sets of 6–10, and one fly or cable crossover for 2–3 sets of 10–15, 2×/week.\n\nUse a full range with control; don't bounce. If your shoulders complain, use a neutral grip or a slight decline. Ten to twenty hard sets per week is the productive range — more is not better if recovery drops.`
   }
   if (has('how many sets', 'volume', 'sets per', 'too many sets')) {
-    return `A good weekly target is 10–20 hard sets per muscle${name}, spread over 2 sessions where possible. Start at the low end if you're newer or sleep is short.\n\nCount only sets taken within ~3 reps of failure. If performance is still climbing week to week, the volume is working. If joints ache, sleep drops and loads stall for 2 weeks, cut sets by 30–40% for a week before adding anything.`
+    return `For muscle growth, aim for at least 10 hard sets per muscle a week${name}, spread over 2 sessions. For strength, 2–3 heavy sets per lift, twice a week, is enough (ACSM 2026). Start at the low end if you're newer or sleep is short.\n\nCount only sets taken within ~3 reps of failure. If performance is still climbing week to week, the volume is working. If joints ache, sleep drops and loads stall for 2 weeks, cut sets by 30–40% for a week before adding anything.`
   }
   if (has('rpe', 'rir', 'failure', 'how many reps', 'rep range')) {
     return `Use reps in reserve (RIR) instead of chasing failure${name}. Most working sets should end with 1–3 reps left; save 0–1 RIR for the last set of isolation work.\n\nCompound lifts: 4–8 reps for strength, 6–12 for muscle. Isolation: 10–20. If you can't describe how many reps you had left, the set was probably too easy or too sloppy. Log the load and reps and beat them next time.`
@@ -1031,7 +1099,7 @@ function offlineAnswer(
     return `Cravings usually mean the day is too restrictive or protein is too low${name}. Get ${plan.protein} g protein and 25–35 g fibre in before you decide about treats.\n\nThen plan the treat instead of banning it: one serving, after a meal, logged. A 150–200 kcal snack fits most targets. If you're hungry every night, your deficit may be too aggressive — check the weekly trend before cutting more.`
   }
   if (has('hydration', 'dehydrat', 'how much water', 'drink water', 'water intake')) {
-    return `Aim for roughly ${plan.waterMl} ml of water a day${name}, more in heat or on long training days. Urine should be pale straw, not clear or dark.\n\nSweat losses of 1–2% bodyweight already reduce performance. Add a pinch of salt and a carb source for sessions over 60–75 minutes; plain water is fine for shorter ones. Coffee and tea count toward fluids.`
+    return `Aim for roughly ${(plan.waterMl / 1000).toFixed(1)} litres of drinks a day${name}, plus the water in food, and more in heat or on long training days. Urine should be pale straw, not clear or dark.\n\nSweat losses of 1–2% bodyweight already reduce performance. Add a pinch of salt and a carb source for sessions over 60–75 minutes; plain water is fine for shorter ones. Coffee and tea count toward fluids.`
   }
   if (has('fibre', 'fiber', 'constipat', 'digest')) {
     return `Your fibre target is about ${plan.fiber} g/day${name}. Build it from whole foods: beans, lentils, oats, berries, vegetables, chia and whole grains.\n\nIncrease gradually and drink enough water, or you'll feel bloated. If digestion is poor, spread fibre across meals and test one source at a time. A fibre supplement is fine, but food gives you more nutrients for the same calories.`
@@ -1068,6 +1136,12 @@ function offlineAnswer(
   return fallback
 }
 
+/** Online AI providers require adults, and Google bars its API from apps used
+ *  by under-18s. Younger people always get the built-in coach. */
+export function onlineAiAllowed(profile: Profile, provider: Provider): boolean {
+  return profile.age >= 18 || provider === 'ollama' || provider === 'offline'
+}
+
 export async function askCoach(
   history: ChatMessage[],
   profile: Profile,
@@ -1079,7 +1153,7 @@ export async function askCoach(
   healthDays: HealthDay[] = [],
 ): Promise<string> {
   const question = history[history.length - 1]?.content ?? ''
-  if (ai.provider === 'offline') {
+  if (ai.provider === 'offline' || !onlineAiAllowed(profile, ai.provider)) {
     await new Promise((r) => setTimeout(r, 350))
     return offlineAnswer(question, profile, plan, sessions, foods, healthDays)
   }
@@ -1146,7 +1220,7 @@ export async function askCoach(
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: system }] },
             contents,
-            generationConfig: { temperature: 0.6, maxOutputTokens: 700 },
+            generationConfig: { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'low' } },
           }),
         },
       )
@@ -1195,8 +1269,8 @@ export async function askCoach(
       body: JSON.stringify({
         model,
         messages: [{ role: 'system', content: system }, ...msgs],
-        temperature: 0.6,
-        max_tokens: 700,
+        temperature: 0.3,
+        max_tokens: 2048,
       }),
     })
     if (!res.ok) throw new Error(await apiError(res))
@@ -1265,11 +1339,11 @@ export async function testCoach(ai: AISettings): Promise<string> {
         : { 'Content-Type': 'application/json', ...(ai.provider === 'ollama' ? {} : { Authorization: `Bearer ${ai.apiKey}` }) },
       body: JSON.stringify(
         ai.provider === 'gemini'
-          ? { contents: [{ role: 'user', parts: [{ text: 'Reply with exactly: connected' }] }], generationConfig: { maxOutputTokens: 20 } }
+          ? { contents: [{ role: 'user', parts: [{ text: 'Reply with exactly: connected' }] }], generationConfig: { maxOutputTokens: 256 } }
           : {
             model: ai.model || defaultModel(ai.provider),
             messages: [{ role: 'user', content: 'Reply with exactly: connected' }],
-            max_tokens: 20,
+            max_tokens: 256,
           },
       ),
     },

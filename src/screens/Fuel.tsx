@@ -8,6 +8,9 @@ import {
   scaleMacros, customFoodToEntry, foodItemToEntry, mealIdeaToEntry, suggestedMealSlot, uid,
   type FoodCategory, type FoodItem, type MealIdea, type BarcodeFood,
 } from '../foods'
+import { Working } from '../evidence'
+import { energyFor } from '../science'
+import { MeasureProgress } from '../TargetUpdate'
 import { useApp } from '../store'
 import { Field, Icon, MacroBar, Modal, Ring, Toggle } from '../ui'
 
@@ -86,6 +89,7 @@ export function Fuel() {
   const nutrition = nutritionForDay(state.foods, date)
   const dayFoods = state.foods.filter((f) => f.date === date)
   const dayWater = waterForDay(state.water ?? [], date)
+  const energy = energyFor(state.profile!)
   const remainingKcal = plan.calories - nutrition.kcal
   const remainingProtein = plan.protein - nutrition.protein
   const waterPct = plan.waterMl > 0 ? Math.min(100, Math.round((dayWater / plan.waterMl) * 100)) : 0
@@ -467,9 +471,8 @@ export function Fuel() {
     <div className="stack fuel-page" style={{ gap: 18 }}>
       <div className="page-head" style={{ marginBottom: 2 }}>
         <div>
-          <div className="eyebrow">Fuel</div>
-          <h1>Eat for the goal.</h1>
-          <div className="sub">Targets from your bodyweight and goal. Log roughly, adjust weekly.</div>
+          <h1>Food</h1>
+          <div className="sub">What you have eaten against today’s target.</div>
         </div>
         <div className="row wrap" style={{ gap: 8 }}>
           <button className="btn ghost" onClick={() => setTemplateOpen(true)}><Icon name="bookmark" size={15} /> Templates</button>
@@ -491,15 +494,15 @@ export function Fuel() {
 
       <div className="card pad fuel-hero">
         <div className="fuel-hero-main">
-          <Ring value={nutrition.kcal} max={plan.calories} size={154} stroke={11} color="var(--blue-deep)">
-            <b>{Math.max(0, Math.round(remainingKcal))}</b>
+          <Ring value={nutrition.kcal} max={plan.calories} size={154} stroke={11} color="var(--ink)">
+            <b>{Math.max(0, Math.round(remainingKcal)).toLocaleString()}</b>
             <span>kcal remaining</span>
           </Ring>
           <div className="macro-bars" style={{ minWidth: 220, flex: 1 }}>
-            <MacroBar label="Protein" value={nutrition.protein} max={plan.protein} color="var(--blue)" />
-            <MacroBar label="Carbs" value={nutrition.carbs} max={plan.carbs} color="var(--navy)" />
-            <MacroBar label="Fat" value={nutrition.fat} max={plan.fat} color="var(--periwinkle)" />
-            <MacroBar label="Fibre" value={nutrition.fiber} max={plan.fiber} color="#1f8a70" />
+            <MacroBar label="Protein" value={nutrition.protein} max={plan.protein} color="var(--plate-red)" />
+            <MacroBar label="Carbs" value={nutrition.carbs} max={plan.carbs} color="var(--plate-blue)" />
+            <MacroBar label="Fat" value={nutrition.fat} max={plan.fat} color="var(--plate-yellow)" />
+            <MacroBar label="Fibre" value={nutrition.fiber} max={plan.fiber} color="var(--plate-green)" />
             <div className="row between tiny dim" style={{ paddingTop: 2 }}>
               <span>{Math.round(nutrition.kcal)} eaten</span>
               <span>{plan.calories.toLocaleString()} target</span>
@@ -508,11 +511,19 @@ export function Fuel() {
         </div>
         <div className="fuel-hero-foot">
           <div className="kpi"><div className="k">Maintenance</div><div className="v">{plan.tdee.toLocaleString()} <small className="tiny dim">kcal</small></div></div>
-          <div className="kpi"><div className="k">Fibre</div><div className="v">{Math.round(nutrition.fiber)}<small className="tiny dim"> / {plan.fiber} g</small></div><div className="meter mini"><i style={{ width: `${fiberPct}%`, background: '#1f8a70' }} /></div></div>
+          <div className="kpi"><div className="k">Fibre</div><div className="v">{Math.round(nutrition.fiber)}<small className="tiny dim"> / {plan.fiber} g</small></div><div className="meter mini"><i style={{ width: `${fiberPct}%`, background: 'var(--plate-green)' }} /></div></div>
           <div className="kpi"><div className="k">Water</div><div className="v">{(dayWater / 1000).toFixed(1)} <small className="tiny dim">/ {(plan.waterMl / 1000).toFixed(1)} L</small></div></div>
           <div className="kpi"><div className="k">Protein / kg</div><div className="v">{(plan.protein / (state.profile?.weightKg || 1)).toFixed(1)} <small className="tiny dim">g</small></div></div>
         </div>
       </div>
+
+      <details className="card pad how">
+        <summary>How your targets were worked out</summary>
+        {energy.calories === plan.calories
+          ? <Working profile={state.profile!} energy={energy} />
+          : <p className="small dim">Your saved targets come from an earlier calculation. Recalculate them in Settings to see each step.</p>}
+        <MeasureProgress />
+      </details>
 
       <div className="grid fuel-grid">
         <div className="stack" style={{ gap: 14 }}>
@@ -748,7 +759,7 @@ export function Fuel() {
                       <button className={`star-btn ${fav ? 'on' : ''}`} aria-label={fav ? `Remove ${item.name} from favourites` : `Favourite ${item.name}`} onClick={() => toggleFavorite(item.id)}>
                         <Icon name="star" size={15} />
                       </button>
-                      <button className="btn sm ghost lib-add" onClick={() => addEntry(foodItemToEntry(item, { date, meal: addMealSlot, qty: 1 }))}>
+                      <button className="btn sm ghost lib-add" aria-label={`Add ${item.name}`} onClick={() => addEntry(foodItemToEntry(item, { date, meal: addMealSlot, qty: 1 }))}>
                         <Icon name="plus" size={13} />
                       </button>
                     </div>
@@ -810,7 +821,7 @@ export function Fuel() {
                           <Icon name="star" size={15} />
                         </button>
                         <button className="icon-btn sm-icon" aria-label={`Delete ${item.name}`} onClick={() => deleteCustom(item.id)}><Icon name="trash" size={13} /></button>
-                        <button className="btn sm ghost lib-add" onClick={() => addEntry(customFoodToEntry(item, { date, meal: addMealSlot, qty: 1 }))}>
+                        <button className="btn sm ghost lib-add" aria-label={`Add ${item.name}`} onClick={() => addEntry(customFoodToEntry(item, { date, meal: addMealSlot, qty: 1 }))}>
                           <Icon name="plus" size={13} />
                         </button>
                       </div>
@@ -825,7 +836,7 @@ export function Fuel() {
             <div className="food-tab-body">
               <div className="barcode-card">
                 <div className="eyebrow no-rule">Open Food Facts lookup</div>
-                <h4 style={{ fontFamily: 'var(--display)', fontSize: 22, fontWeight: 400, marginTop: 4 }}>Scan or type a barcode</h4>
+                <h4 style={{ fontFamily: 'var(--display)', fontSize: 22, fontWeight: 700, marginTop: 4 }}>Scan or type a barcode</h4>
                 <p className="small dim" style={{ marginTop: 5, marginBottom: 12 }}>
                   Looks up packaged foods by EAN/UPC. Requires a connection; nothing about you is sent.
                 </p>

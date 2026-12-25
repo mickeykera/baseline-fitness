@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   checkPassword, loadAccountState, loadAccounts, loadActiveAccountId, loadState,
   makeAccount, normalizeEmail, removeAccountState, saveAccountState, saveAccounts,
@@ -10,22 +10,24 @@ import {
 import { AppCtx, type BillingPlan, type Route, type Tab } from './store'
 import { Icon, Logo, Toaster, toast } from './ui'
 import { Landing } from './screens/Landing'
-import { Onboarding } from './screens/Onboarding'
-import { Today } from './screens/Today'
-import { Train } from './screens/Train'
-import { Fuel } from './screens/Fuel'
-import { Health } from './screens/Health'
-import { Progress } from './screens/Progress'
-import { Coach } from './screens/Coach'
-import { Settings } from './screens/Settings'
-import { Users } from './screens/Users'
-import { SignIn } from './screens/SignIn'
-import { Upgrade } from './screens/Upgrade'
+
+// Each screen loads on its own, so a first visit on a slow phone stays small.
+const Onboarding = lazy(() => import('./screens/Onboarding').then((m) => ({ default: m.Onboarding })))
+const Today = lazy(() => import('./screens/Today').then((m) => ({ default: m.Today })))
+const Train = lazy(() => import('./screens/Train').then((m) => ({ default: m.Train })))
+const Fuel = lazy(() => import('./screens/Fuel').then((m) => ({ default: m.Fuel })))
+const Health = lazy(() => import('./screens/Health').then((m) => ({ default: m.Health })))
+const Progress = lazy(() => import('./screens/Progress').then((m) => ({ default: m.Progress })))
+const Coach = lazy(() => import('./screens/Coach').then((m) => ({ default: m.Coach })))
+const Settings = lazy(() => import('./screens/Settings').then((m) => ({ default: m.Settings })))
+const Users = lazy(() => import('./screens/Users').then((m) => ({ default: m.Users })))
+const SignIn = lazy(() => import('./screens/SignIn').then((m) => ({ default: m.SignIn })))
+const Upgrade = lazy(() => import('./screens/Upgrade').then((m) => ({ default: m.Upgrade })))
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'today', label: 'Today', icon: 'today' },
   { id: 'train', label: 'Train', icon: 'train' },
-  { id: 'fuel', label: 'Fuel', icon: 'fuel' },
+  { id: 'fuel', label: 'Food', icon: 'fuel' },
   { id: 'health', label: 'Health', icon: 'heart' },
   { id: 'progress', label: 'Progress', icon: 'progress' },
   { id: 'coach', label: 'Coach', icon: 'coach' },
@@ -377,7 +379,7 @@ export default function App() {
           </a>
           <nav style={{ display: 'flex', flexDirection: 'column', gap: 4 }} aria-label="Main">
             {TABS.map((t) => (
-              <button key={t.id} className={`nav-item ${tab === t.id ? 'active' : ''}`} onClick={() => go({ name: 'app', tab: t.id })}>
+              <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} className={`nav-item ${tab === t.id ? 'active' : ''}`} onClick={() => go({ name: 'app', tab: t.id })}>
                 <Icon name={t.icon} size={19} className="ni" />
                 {t.label}
                 {t.id === 'train' && <span className="count">{state.plan!.days.length}</span>}
@@ -395,20 +397,20 @@ export default function App() {
           <div className="rail-foot">
             {isPro ? (
               <div className="rail-pro on">
-                <span className="badge blue tiny" style={{ fontSize: 9 }}>PRO</span>
+                <span className="badge blue tiny" style={{ fontSize: 12 }}>PRO</span>
                 <b>Baseline Pro</b>
                 <span className="tiny dim">Hosted AI + unlimited profiles</span>
               </div>
             ) : (
               <button className="rail-pro" onClick={() => openUpgrade()}>
-                <span className="badge tiny" style={{ fontSize: 9 }}>PRO</span>
+                <span className="badge tiny" style={{ fontSize: 12 }}>PRO</span>
                 <b>Unlock Baseline Pro</b>
                 <span className="tiny dim">Stronger AI · more profiles</span>
                 <Icon name="right" size={13} />
               </button>
             )}
             <div className="streak-card">
-              <div style={{ fontSize: 9, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--muted)', fontWeight: 700 }}>Current streak</div>
+              <div className="small dim">Current streak</div>
               <div className="n">{streakOf(state.sessions)}<span style={{ fontFamily: 'var(--ui)', fontSize: 13, color: 'var(--muted)' }}> days</span></div>
               <div className="tiny dim" style={{ marginTop: 2 }}>{state.sessions.length} sessions logged</div>
             </div>
@@ -439,6 +441,7 @@ export default function App() {
           </div>
 
           <main className="main-inner">
+            <Suspense fallback={<p className="loading" role="status">Loading…</p>}>
             {tab === 'today' && <Today />}
             {tab === 'train' && <Train />}
             {tab === 'fuel' && <Fuel />}
@@ -447,12 +450,13 @@ export default function App() {
             {tab === 'coach' && <Coach key={currentAccount?.id ?? 'guest'} />}
             {tab === 'account' && <Users />}
             {tab === 'settings' && <Settings />}
+            </Suspense>
           </main>
         </div>
 
         <nav className="mobile-nav" aria-label="Main">
           {TABS.map((t) => (
-            <button key={t.id} className={`mn-item ${tab === t.id ? 'on' : ''}`} onClick={() => go({ name: 'app', tab: t.id })}>
+            <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} className={`mn-item ${tab === t.id ? 'on' : ''}`} onClick={() => go({ name: 'app', tab: t.id })}>
               <Icon name={t.icon} size={21} />
               {t.label}
             </button>
@@ -464,9 +468,9 @@ export default function App() {
 
   return (
     <AppCtx.Provider value={ctx}>
-      {content}
+      <Suspense fallback={<p className="loading" role="status">Loading…</p>}>{content}</Suspense>
       <Toaster />
-      {upgradeOpen && <Upgrade />}
+      <Suspense fallback={null}>{upgradeOpen && <Upgrade />}</Suspense>
     </AppCtx.Provider>
   )
 }

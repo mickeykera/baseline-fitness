@@ -16,7 +16,7 @@ support for your own AI key.
 ## What it does
 
 - **Onboarding** — goal, experience, days per week, equipment, activity, body measurements.
-- **Plan generator** — Mifflin–St Jeor BMR, activity-adjusted TDEE, goal-aware calories,
+- **Plan generator** — every number is shown with its calculation and source (`src/science.ts`). Mifflin–St Jeor BMR, activity-adjusted TDEE, goal-aware calories,
   protein/fat/carb/fibre/water targets, and a split that adapts to 1–6 training days.
   Fat loss, muscle, recomposition and strength each get a different session template,
   exercise order and volume target — not the same list with different numbers.
@@ -126,6 +126,7 @@ without downloading anything on first launch.
 npm install
 npm run dev        # http://localhost:5173
 npm run build      # static build in dist/
+npm run test:plan && npm run test:science   # plan and calculation checks
 ```
 
 Host `dist/` on any static host. This repository deploys to GitHub Pages automatically on
@@ -134,8 +135,8 @@ the latest source. Other zero-cost options:
 
 | Host | Free tier | Notes |
 | --- | --- | --- |
-| GitHub Pages | Free for public repos | Already configured; push to `main` to deploy |
-| Cloudflare Pages | Unlimited requests, 500 builds/mo | Best fit for a custom domain; drag-and-drop `dist/` |
+| GitHub Pages | Free for public repos | Already configured, but not allowed for running an online business |
+| Cloudflare Pages | Unlimited static requests, 500 builds/mo | Best fit once Pro is on sale; see [`docs/LAUNCH.md`](docs/LAUNCH.md) |
 | Netlify / Vercel | Generous hobby tier | Fine, no server needed |
 
 The build is a PWA: open it in Chrome/Edge/Safari and “Install app” / “Add to Home Screen”.
@@ -177,7 +178,7 @@ A longer walkthrough of the free-key options lives in [`docs/AI-FREE.md`](docs/A
 | **Baseline AI** (default) | included / Pro | Configured at build time | Hosted model behind a small Cloudflare Worker. Free accounts get 15 messages/day on the standard model; Pro gets 300/day and the stronger model. |
 | **On-device coach** | $0 forever | None | Deterministic rules engine using your calories, macros, split and recent logs. Answers plateau, protein, cardio, sleep, deload, meal and motivation questions. |
 | **Gemini free tier** | $0 | Paste a key | Google AI Studio key. Flash models, generous daily limits, no card. |
-| **Groq free tier** | $0 | Paste a key | Very fast Llama hosting, free daily rate limits, no card. |
+| **Groq free tier** | $0 | Paste a key | Very fast open models, free daily rate limits, no card. |
 | **OpenRouter free models** | $0 | Paste a key | Models whose id ends in `:free`. One key, many models. |
 | **Ollama (local)** | $0 | Install Ollama | The model runs on your computer. No key, no cloud, fully private. |
 

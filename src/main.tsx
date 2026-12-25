@@ -3,6 +3,13 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import './styles.css'
 
+// After a deploy, an open page can ask for a file that no longer exists.
+window.addEventListener('vite:preloadError', () => {
+  if (sessionStorage.getItem('baseline.reloaded')) return
+  sessionStorage.setItem('baseline.reloaded', '1')
+  location.reload()
+})
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

@@ -42,8 +42,8 @@ storage.
 
 | Provider | Where to get a key | Why use it | Watch out for |
 | --- | --- | --- | --- |
-| **Google Gemini** | <https://aistudio.google.com/apikey> | Strong free tier, no billing account, good general answers | Some countries/regions are unsupported; Flash models only |
-| **Groq** | <https://console.groq.com/keys> | Very fast Llama models, free daily limits | Aggressive rate limits at peak times |
+| **Google Gemini** | <https://aistudio.google.com/apikey> | Free tier, no billing account, good general answers | Adults only; some regions unsupported; Google may use and review free-tier messages |
+| **Groq** | <https://console.groq.com/keys> | Very fast open models, free daily limits | Aggressive rate limits at peak times |
 | **OpenRouter** | <https://openrouter.ai/keys> | One key for many models; some are `:free` | Free models are shared capacity and can be slow |
 
 Steps:
