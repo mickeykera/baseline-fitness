@@ -20,8 +20,11 @@ support for your own AI key.
   protein/fat/carb/fibre/water targets, and a split that adapts to 1–6 training days.
   Fat loss, muscle, recomposition and strength each get a different session template,
   exercise order and volume target — not the same list with different numbers.
-- **Movement library** — 60+ exercises tagged by movement pattern and equipment, so a gym,
-  a pair of dumbbells or a bodyweight-only setup all produce a real plan.
+- **Choose your workouts** — make any day lifting, a circuit, easy cardio, intervals, yoga or
+  Pilates, stretching, or sport. Start from a ready-made week, then edit the exercises inside
+  each workout. The app compares the week with WHO and ACSM guidance (`src/week.ts`).
+- **Movement library** — 60+ lifts tagged by movement pattern and equipment, so a gym, a pair of
+  dumbbells or a bodyweight-only setup all produce a real plan, plus 30+ activities and stretches.
 - **Workout logger** — sets, reps, load, rest timer, exercise swaps, double-progression
   suggestions from your previous session, session history and volume. Each training day keeps
   its own draft until you finish or reset it.
@@ -30,6 +33,10 @@ support for your own AI key.
   recents, barcode lookup through Open Food Facts with optional camera scanning, meal ideas that
   fit your remaining calories, meal templates, copy-yesterday, weekly nutrition insights and a
   daily water tracker with 250 ml / 500 ml quick-adds and undo.
+- **Food advice** — what to change first based on the last 7 days of logs, meals that fit what is
+  left today, what to eat around each workout, food groups and swaps. Suggestions respect diet
+  (vegan, vegetarian, pescatarian) and nine foods to avoid. Rules and sources are in
+  `src/nutrition.ts`, and `npm run test:food` checks that nothing avoided is ever suggested.
 - **Health integrations** — local-first sync with Apple Health (HealthKit) and Android Health
   Connect inside the native apps, plus universal file imports (Apple Health `export.xml`, Health
   Connect / Google Takeout, Samsung Health, Fitbit and Garmin CSV/JSON), manual day entry and

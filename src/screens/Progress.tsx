@@ -3,6 +3,7 @@ import {
   todayISO, isoAddDays, formatDate, weekStart, kgToDisplay, displayToKg,
   weightUnit, sessionVolume, daysAgoISO, healthSummary, healthForDay,
 } from '../lib'
+import { EXERCISES } from '../data'
 import { useApp } from '../store'
 import { Empty, Field, Icon, Stat } from '../ui'
 
@@ -270,9 +271,9 @@ export function Progress() {
               </span>
               <div style={{ minWidth: 0 }}>
                 <div className="fname">{s.dayName}</div>
-                <div className="fmeta">{formatDate(s.date, { weekday: 'short', month: 'short', day: 'numeric' })} · {s.exercises.reduce((n, e) => n + e.sets.length, 0)} sets · {Math.round(s.durationSec / 60)} min</div>
+                <div className="fmeta">{formatDate(s.date, { weekday: 'short', month: 'short', day: 'numeric' })} · {s.exercises.every((e) => EXERCISES.find((x) => x.id === e.exerciseId)?.minutes) ? s.exercises.map((e) => e.name).join(', ') : `${s.exercises.reduce((n, e) => n + e.sets.length, 0)} sets`} · {Math.round(s.durationSec / 60)} min</div>
               </div>
-              <div className="fkcal" style={{ fontSize: 15 }}>{Math.round(kgToDisplay(sessionVolume(s), profile.units)).toLocaleString()} <span className="tiny dim">{unit}</span></div>
+              <div className="fkcal" style={{ fontSize: 15 }}>{sessionVolume(s) > 0 && <>{Math.round(kgToDisplay(sessionVolume(s), profile.units)).toLocaleString()} <span className="tiny dim">{unit}</span></>}</div>
               <button className="icon-btn" style={{ width: 30, height: 30 }} aria-label="Delete session"
                 onClick={() => update((st) => ({ ...st, sessions: st.sessions.filter((x) => x.id !== s.id) }))}>
                 <Icon name="trash" size={13} />

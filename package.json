@@ -16,7 +16,8 @@
     "desktop:dev": "tauri dev",
     "desktop:build": "npm run build && tauri build",
     "test:plan": "node scripts/plan-check.mjs",
-    "test:science": "node scripts/science-check.mjs"
+    "test:science": "node scripts/science-check.mjs",
+    "test:food": "node scripts/food-check.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.3.8",

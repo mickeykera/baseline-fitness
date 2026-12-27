@@ -1,6 +1,10 @@
 export type Pattern =
   | 'squat' | 'hinge' | 'pushH' | 'pushV' | 'pullH' | 'pullV'
   | 'lunge' | 'shoulder' | 'arms' | 'core' | 'calf'
+  | ActivityPattern
+
+/** Slots that are not lifting: logged in minutes, or seconds for a stretch. */
+export type ActivityPattern = 'cardio' | 'warmup' | 'intervals' | 'cooldown' | 'yoga' | 'sport' | 'stretch'
 
 export type Equip = 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bodyweight' | 'bands'
 
@@ -13,11 +17,19 @@ export interface Exercise {
   compound?: boolean
   /** Timed hold: logged in seconds, not reps. */
   hold?: boolean
+  /** Logged in minutes instead of weight and reps. */
+  minutes?: boolean
+  /** Held for seconds, with nothing to progress. */
+  stretch?: boolean
+  /** Hard enough that each minute counts double towards the weekly target. */
+  vigorous?: boolean
   cue: string
 }
 
 /** Seconds for timed holds. */
 export const HOLD_RANGE: [number, number] = [20, 45]
+/** Two rounds reach the 60 seconds per muscle that ACSM recommends. */
+export const STRETCH_RANGE: [number, number] = [20, 30]
 
 /** The movement library. Every template slot is a pattern, so any equipment
  *  setup can be filled without inventing exercises on the fly. */
@@ -96,7 +108,58 @@ export const EXERCISES: Exercise[] = [
   { id: 'side-plank', name: 'Side Plank', pattern: 'core', equipment: ['bodyweight'], primary: 'Obliques', hold: true, cue: 'Hold each side. Stack shoulders over hips, lift the bottom rib away from the floor.' },
   { id: 'standing-calf', name: 'Standing Calf Raise', pattern: 'calf', equipment: ['machine', 'dumbbell', 'bodyweight'], primary: 'Calves', cue: 'Full stretch at the bottom, pause at the top, no bouncing.' },
   { id: 'seated-calf', name: 'Seated Calf Raise', pattern: 'calf', equipment: ['machine', 'dumbbell'], primary: 'Calves', cue: 'Slow tempo, hold the top contraction for a second.' },
+
+  // ---- easy cardio
+  { id: 'brisk-walk', name: 'Brisk Walk', pattern: 'cardio', equipment: ['bodyweight'], primary: 'Heart and lungs · low impact', minutes: true, cue: 'Walk fast enough that you can talk but not sing.' },
+  { id: 'cycling', name: 'Cycling', pattern: 'cardio', equipment: ['machine', 'bodyweight'], primary: 'Heart and lungs · legs · low impact', minutes: true, cue: 'Indoors or outdoors. Keep a pace where you can speak in full sentences.' },
+  { id: 'easy-run', name: 'Easy Run', pattern: 'cardio', equipment: ['bodyweight'], primary: 'Heart and lungs · legs', minutes: true, vigorous: true, cue: 'Slow down until you can chat. Mix in walking whenever you need to.' },
+  { id: 'swimming', name: 'Swimming', pattern: 'cardio', equipment: ['bodyweight'], primary: 'Whole body · low impact', minutes: true, cue: 'Any stroke. Rest at the wall as often as you like and count the whole session.' },
+  { id: 'rowing', name: 'Rowing Machine', pattern: 'cardio', equipment: ['machine'], primary: 'Whole body · low impact', minutes: true, cue: 'Push with the legs first, then lean back, then pull. Reverse it on the way in.' },
+  { id: 'elliptical', name: 'Elliptical', pattern: 'cardio', equipment: ['machine'], primary: 'Heart and lungs · low impact', minutes: true, cue: 'Stand tall, keep your heels down and hold a steady rhythm.' },
+  { id: 'stair-climber', name: 'Stair Climber', pattern: 'cardio', equipment: ['machine'], primary: 'Heart and lungs · glutes', minutes: true, cue: 'Take full steps and keep your weight off the handrails.' },
+  { id: 'hiking', name: 'Hiking', pattern: 'cardio', equipment: ['bodyweight'], primary: 'Heart and lungs · legs', minutes: true, cue: 'Pick a route with some hills and take short steps on the way up.' },
+  { id: 'warm-up', name: 'Easy Warm-Up', pattern: 'warmup', equipment: ['bodyweight'], primary: 'Whole body', minutes: true, cue: 'Do the same activity slowly, and build up until you are warm and breathing deeper.' },
+  { id: 'cool-down', name: 'Easy Cool-Down', pattern: 'cooldown', equipment: ['bodyweight'], primary: 'Whole body', minutes: true, cue: 'Slow right down until your breathing settles.' },
+
+  // ---- intervals
+  { id: 'interval-bike', name: 'Bike Intervals', pattern: 'intervals', equipment: ['machine', 'bodyweight'], primary: 'Fitness · legs · low impact', minutes: true, vigorous: true, cue: 'Hard should feel like 8 out of 10. Pedal easily between efforts.' },
+  { id: 'interval-hill', name: 'Uphill Walk Intervals', pattern: 'intervals', equipment: ['bodyweight', 'machine'], primary: 'Fitness · glutes · low impact', minutes: true, vigorous: true, cue: 'Use a hill or a treadmill incline. Walk hard up, then easily on the flat.' },
+  { id: 'interval-run', name: 'Run Intervals', pattern: 'intervals', equipment: ['bodyweight'], primary: 'Fitness · legs', minutes: true, vigorous: true, cue: 'Run hard but in control, never flat out. Walk or jog between efforts.' },
+  { id: 'interval-row', name: 'Row Intervals', pattern: 'intervals', equipment: ['machine'], primary: 'Fitness · whole body', minutes: true, vigorous: true, cue: 'Drive with the legs and keep your back long. Paddle lightly between efforts.' },
+  { id: 'interval-swim', name: 'Swim Intervals', pattern: 'intervals', equipment: ['bodyweight'], primary: 'Fitness · whole body · low impact', minutes: true, vigorous: true, cue: 'Swim hard, then rest at the wall until your breathing settles.' },
+
+  // ---- yoga, Pilates and tai chi
+  { id: 'yoga-flow', name: 'Yoga', pattern: 'yoga', equipment: ['bodyweight'], primary: 'Balance · flexibility', minutes: true, cue: 'Follow a class or your own flow. Ease out of anything that pinches.' },
+  { id: 'pilates', name: 'Pilates', pattern: 'yoga', equipment: ['bodyweight'], primary: 'Core · control', minutes: true, cue: 'Slow, controlled reps. Quality matters more than range.' },
+  { id: 'tai-chi', name: 'Tai Chi', pattern: 'yoga', equipment: ['bodyweight'], primary: 'Balance · coordination', minutes: true, cue: 'Move slowly, with soft knees and steady breathing.' },
+
+  // ---- sport and classes
+  { id: 'team-sport', name: 'Team Sport', pattern: 'sport', equipment: ['bodyweight'], primary: 'Fitness · agility', minutes: true, cue: 'Football, basketball, netball and similar. Warm up before you sprint or jump.' },
+  { id: 'racket-sport', name: 'Racket Sport', pattern: 'sport', equipment: ['bodyweight'], primary: 'Fitness · agility', minutes: true, cue: 'Tennis, badminton, squash, padel or pickleball.' },
+  { id: 'dance', name: 'Dance', pattern: 'sport', equipment: ['bodyweight'], primary: 'Fitness · coordination', minutes: true, cue: 'A class, a video or your kitchen all count.' },
+  { id: 'martial-arts', name: 'Boxing or Martial Arts', pattern: 'sport', equipment: ['bodyweight'], primary: 'Fitness · whole body', minutes: true, cue: 'Log the active time, including pads, drills and sparring.' },
+  { id: 'climbing', name: 'Climbing', pattern: 'sport', equipment: ['bodyweight'], primary: 'Grip · back · core', minutes: true, cue: 'Warm up on easy routes and rest your fingers between hard ones.' },
+  { id: 'fitness-class', name: 'Fitness Class', pattern: 'sport', equipment: ['bodyweight'], primary: 'Fitness · whole body', minutes: true, cue: 'Spin, step, aqua or any other class.' },
+
+  // ---- stretching
+  { id: 'hip-flexor-stretch', name: 'Kneeling Hip Flexor Stretch', pattern: 'stretch', equipment: ['bodyweight'], primary: 'Front of hips', stretch: true, cue: 'Half kneel, tuck your pelvis under and shift forward. Hold each side.' },
+  { id: 'hamstring-stretch', name: 'Hamstring Stretch', pattern: 'stretch', equipment: ['bodyweight'], primary: 'Back of thighs', stretch: true, cue: 'One heel forward, soft knee, hinge with a long back. Hold each side.' },
+  { id: 'calf-stretch', name: 'Wall Calf Stretch', pattern: 'stretch', equipment: ['bodyweight'], primary: 'Calves', stretch: true, cue: 'Back leg straight, heel down, lean into the wall. Hold each side.' },
+  { id: 'doorway-stretch', name: 'Doorway Chest Stretch', pattern: 'stretch', equipment: ['bodyweight'], primary: 'Chest · front of shoulders', stretch: true, cue: 'Forearms on the frame, step through until you feel a gentle pull.' },
+  { id: 'figure-four', name: 'Figure-Four Glute Stretch', pattern: 'stretch', equipment: ['bodyweight'], primary: 'Glutes', stretch: true, cue: 'On your back, ankle over the other knee, draw the leg in. Hold each side.' },
+  { id: 'childs-pose', name: 'Child’s Pose', pattern: 'stretch', equipment: ['bodyweight'], primary: 'Back · lats', stretch: true, cue: 'Sit back towards your heels, reach forward and breathe slowly.' },
+  { id: 'quad-stretch', name: 'Standing Quad Stretch', pattern: 'stretch', equipment: ['bodyweight'], primary: 'Front of thighs', stretch: true, cue: 'Hold a wall, heel towards your glutes, knees together. Hold each side.' },
+  { id: 'thoracic-rotation', name: 'Open Book Rotation', pattern: 'stretch', equipment: ['bodyweight'], primary: 'Upper back', stretch: true, cue: 'On your side with knees bent, open the top arm and follow it with your eyes. Hold each side.' },
+  { id: 'cross-body-stretch', name: 'Cross-Body Shoulder Stretch', pattern: 'stretch', equipment: ['bodyweight'], primary: 'Back of shoulders', stretch: true, cue: 'Draw one arm across your chest without shrugging. Hold each side.' },
 ]
+
+const ACTIVITY_PATTERNS: Pattern[] = ['cardio', 'warmup', 'intervals', 'cooldown', 'yoga', 'sport', 'stretch']
+export const isActivity = (pattern: Pattern): pattern is ActivityPattern => ACTIVITY_PATTERNS.includes(pattern)
+
+/** Lifts need the right kit. Anyone can choose any activity. */
+export function canDo(ex: Exercise, equipment: 'gym' | 'home' | 'bodyweight'): boolean {
+  return isActivity(ex.pattern) || ex.equipment.some((q) => EQUIP_SETS[equipment].includes(q))
+}
 
 /** Equipment that each training environment can actually load. */
 export const EQUIP_SETS: Record<'gym' | 'home' | 'bodyweight', Equip[]> = {
@@ -112,7 +175,32 @@ const EQUIP_PREF: Record<'gym' | 'home' | 'bodyweight', Equip[]> = {
   bodyweight: ['bodyweight'],
 }
 
-export type DayType = 'full' | 'upper' | 'lower' | 'push' | 'pull' | 'legs'
+export type DayType =
+  | 'full' | 'upper' | 'lower' | 'push' | 'pull' | 'legs' | 'arms' | 'circuit'
+  | 'cardio' | 'intervals' | 'yoga' | 'sport' | 'stretch'
+
+export type DayGroup = 'Lifting' | 'Cardio' | 'Flexibility and sport'
+export const DAY_INFO: Record<DayType, { label: string; group: DayGroup; focus: string }> = {
+  full: { label: 'Full Body', group: 'Lifting', focus: 'Every major muscle' },
+  upper: { label: 'Upper Body', group: 'Lifting', focus: 'Chest, back, shoulders, arms' },
+  lower: { label: 'Lower Body', group: 'Lifting', focus: 'Legs, glutes, calves' },
+  push: { label: 'Push', group: 'Lifting', focus: 'Chest, shoulders, triceps' },
+  pull: { label: 'Pull', group: 'Lifting', focus: 'Back, rear delts, biceps' },
+  legs: { label: 'Legs', group: 'Lifting', focus: 'Quads, glutes, hamstrings' },
+  arms: { label: 'Shoulders and Arms', group: 'Lifting', focus: 'Shoulders, biceps, triceps' },
+  circuit: { label: 'Circuit', group: 'Lifting', focus: 'Full body with short rests' },
+  cardio: { label: 'Easy Cardio', group: 'Cardio', focus: 'Steady, at a pace you can talk' },
+  intervals: { label: 'Intervals', group: 'Cardio', focus: 'Short hard efforts with easy breaks' },
+  yoga: { label: 'Yoga or Pilates', group: 'Flexibility and sport', focus: 'Balance, control and flexibility' },
+  stretch: { label: 'Stretching', group: 'Flexibility and sport', focus: 'Whole-body flexibility' },
+  sport: { label: 'Sport or Class', group: 'Flexibility and sport', focus: 'Something you enjoy' },
+}
+export const isLifting = (type: DayType) => DAY_INFO[type].group === 'Lifting'
+
+/** Workout types where the person also picks what they do. */
+export const ACTIVITY_CHOICE: Partial<Record<DayType, ActivityPattern>> = {
+  cardio: 'cardio', intervals: 'intervals', yoga: 'yoga', sport: 'sport',
+}
 export type PlanGoal = 'fat' | 'muscle' | 'recomp' | 'strength'
 
 export const DAY_SLOTS: Record<DayType, Pattern[]> = {
@@ -122,6 +210,13 @@ export const DAY_SLOTS: Record<DayType, Pattern[]> = {
   push: ['pushH', 'pushV', 'shoulder', 'arms', 'core'],
   pull: ['pullV', 'pullH', 'shoulder', 'arms', 'core'],
   legs: ['squat', 'hinge', 'lunge', 'calf', 'core'],
+  arms: ['pushV', 'arms', 'arms', 'shoulder', 'arms', 'arms', 'core'],
+  circuit: ['squat', 'pushH', 'pullH', 'lunge', 'hinge', 'core'],
+  cardio: ['cardio'],
+  intervals: ['warmup', 'intervals', 'cooldown'],
+  yoga: ['yoga'],
+  sport: ['sport'],
+  stretch: ['stretch', 'stretch', 'stretch', 'stretch', 'stretch', 'stretch'],
 }
 
 /** Goals change the session template: strength days are shorter and
@@ -239,6 +334,43 @@ export const SPLITS: Record<number, DaySpec[]> = {
   ],
 }
 
+/** One workout in a week the person arranged themselves. */
+export interface WeekDay { type: DayType; activity?: string }
+
+export type PresetId = 'auto' | 'full' | 'ppl' | 'mixed' | 'cardio' | 'gentle'
+const cycle = (types: DayType[], n: number): WeekDay[] => Array.from({ length: n }, (_, i) => ({ type: types[i % types.length] }))
+const first = (types: DayType[], n: number): WeekDay[] => types.slice(0, n).map((type) => ({ type }))
+
+/** Ready-made weeks. `week` is undefined when the goal should decide. */
+export const PRESETS: { id: PresetId; label: string; desc: string; days: [number, number]; week: (n: number) => WeekDay[] | undefined }[] = [
+  { id: 'auto', label: 'Best for my goal', desc: 'Lifting, split to suit your days', days: [1, 6], week: () => undefined },
+  { id: 'mixed', label: 'Lifting and cardio', desc: 'A balance of strength and fitness', days: [2, 6],
+    week: (n) => first(n < 5 ? ['full', 'cardio', 'full', 'cardio'] : ['upper', 'cardio', 'lower', 'intervals', 'full', 'cardio'], n) },
+  { id: 'cardio', label: 'Mostly cardio', desc: 'Fitness first, with strength to back it up', days: [2, 6],
+    week: (n) => first(['cardio', 'full', 'intervals', 'full', 'cardio', 'cardio'], n) },
+  { id: 'gentle', label: 'Low impact', desc: 'Walking, yoga, stretching and light strength', days: [2, 6],
+    week: (n) => first(['cardio', 'full', 'yoga', 'full', 'cardio', 'stretch'], n).map((d) => (d.type === 'cardio' ? { ...d, activity: 'brisk-walk' } : d)) },
+  { id: 'full', label: 'Full body', desc: 'The same muscles every time you lift', days: [2, 4], week: (n) => cycle(['full'], n) },
+  { id: 'ppl', label: 'Push, pull, legs', desc: 'One area each day', days: [3, 6], week: (n) => cycle(['push', 'pull', 'legs'], n) },
+]
+export const presetWeek = (id: PresetId, days: number): WeekDay[] | undefined => {
+  const p = PRESETS.find((x) => x.id === id)
+  return p && days >= p.days[0] && days <= p.days[1] ? p.week(days) : undefined
+}
+
+/** Names and focus for each day, adding A, B and C when a type repeats. */
+export function weekSpec(week: WeekDay[]): DaySpec[] {
+  const total: Partial<Record<DayType, number>> = {}
+  for (const d of week) total[d.type] = (total[d.type] ?? 0) + 1
+  const seen: Partial<Record<DayType, number>> = {}
+  return week.map(({ type }) => {
+    const i = seen[type] ?? 0
+    seen[type] = i + 1
+    const { label, focus } = DAY_INFO[type]
+    return { name: total[type]! > 1 ? `${label} ${String.fromCharCode(65 + i)}` : label, type, focus }
+  })
+}
+
 /** Pick an exercise for a slot, varying between same-type days (A/B) and
  *  biasing the order toward the training goal. */
 export function pickExercise(
@@ -247,20 +379,21 @@ export function pickExercise(
   variant = 0,
   exclude: string[] = [],
   goal: PlanGoal = 'recomp',
-): Exercise {
-  const allowed = EQUIP_SETS[equipment]
+  muscle?: 'Biceps' | 'Triceps',
+): Exercise | null {
   const pref = EQUIP_PREF[equipment]
   const goalOrder = GOAL_PICKS[goal][pattern] ?? []
-  const candidates = EXERCISES.filter(
-    (e) => e.pattern === pattern && e.equipment.some((q) => allowed.includes(q)) && !exclude.includes(e.id),
+  const pool = EXERCISES.filter(
+    (e) => e.pattern === pattern && canDo(e, equipment) && !exclude.includes(e.id) && (!muscle || e.primary.includes(muscle)),
   )
-  const pool = candidates.length ? candidates : EXERCISES.filter((e) => e.pattern === pattern)
+  if (!pool.length) return null
   const score = (e: Exercise) => {
     const best = Math.min(...e.equipment.map((q) => pref.indexOf(q)).filter((i) => i >= 0))
     const goalRank = goalOrder.indexOf(e.id)
     return (goalRank >= 0 ? goalRank * 2 : 80) + (e.compound ? 0 : 10) + (best === Infinity ? 20 : best)
   }
-  const sorted = [...pool].sort((a, b) => score(a) - score(b))
+  // Activities keep the order they are listed in: gentlest first.
+  const sorted = isActivity(pattern) ? pool : [...pool].sort((a, b) => score(a) - score(b))
   return sorted[variant % sorted.length]
 }
 
@@ -268,4 +401,6 @@ export const PATTERN_LABEL: Record<Pattern, string> = {
   squat: 'Squat', hinge: 'Hinge', pushH: 'Horizontal push', pushV: 'Vertical push',
   pullH: 'Horizontal pull', pullV: 'Vertical pull', lunge: 'Single leg',
   shoulder: 'Shoulder', arms: 'Arms', core: 'Core', calf: 'Calves',
+  cardio: 'Cardio', warmup: 'Warm-up', intervals: 'Intervals', cooldown: 'Cool-down',
+  yoga: 'Yoga and Pilates', sport: 'Sport', stretch: 'Stretch',
 }

@@ -97,7 +97,13 @@ export function Settings() {
     if (next.activity !== profile.activity || next.sex !== profile.sex || next.age !== profile.age || next.heightCm !== profile.heightCm) {
       delete next.measuredTdee
     }
-    const nextPlan = generatePlan(next)
+    const fresh = generatePlan(next)
+    const training = (p: Profile) => JSON.stringify([p.goal, p.experience, p.days, p.equipment, p.week])
+    // Workouts are only rebuilt when a training choice changed, and never over hand-made edits without asking.
+    const keep = training(next) === training(profile)
+      || (!!plan.edited && next.days === plan.days.length
+        && !window.confirm('Rebuild your workouts to match? This replaces the exercises you chose. Cancel keeps them and only updates your targets.'))
+    const nextPlan = keep ? { ...fresh, days: plan.days, edited: plan.edited } : fresh
     if (currentAccount && next.name.trim() && currentAccount.name !== next.name.trim()) {
       updateAccount(next.name, currentAccount.email)
     }
@@ -244,7 +250,7 @@ export function Settings() {
             </select>
           </Field>
           <Field label="Training days / week">
-            <select className="select" value={form.days} onChange={(e) => set('days', Number(e.target.value))}>
+            <select className="select" value={form.days} onChange={(e) => setForm((f) => ({ ...f, days: Number(e.target.value), week: undefined }))}>
               {[1, 2, 3, 4, 5, 6].map((d) => <option key={d} value={d}>{d}</option>)}
             </select>
           </Field>
@@ -253,6 +259,11 @@ export function Settings() {
               <option value="gym">Full gym</option><option value="home">Dumbbells + bands</option><option value="bodyweight">Bodyweight only</option>
             </select>
           </Field>
+        </div>
+
+        <div className="row between wrap settings-link">
+          <span className="small">Workouts: <b>{plan.days.map((d) => d.name).join(', ')}</b></span>
+          <button className="btn ghost sm" onClick={() => { sessionStorage.setItem('baseline.editweek', '1'); go({ name: 'app', tab: 'train' }) }}>Change workout types</button>
         </div>
 
         <div className="row between wrap" style={{ marginTop: 16, gap: 12 }}>

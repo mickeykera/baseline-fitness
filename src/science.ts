@@ -39,6 +39,58 @@ export const SOURCES = {
     label: 'ACSM 2026 position stand, 137 systematic reviews',
     url: 'https://pubmed.ncbi.nlm.nih.gov/41843416/',
   },
+  activity: {
+    label: 'WHO 2020 guidelines on physical activity',
+    url: 'https://pubmed.ncbi.nlm.nih.gov/33239350/',
+  },
+  fitness: {
+    label: 'ACSM 2011 position stand on exercise for healthy adults',
+    url: 'https://pubmed.ncbi.nlm.nih.gov/21694556/',
+  },
+  older: {
+    label: 'NHS activity guidelines for people 65 and over',
+    url: 'https://www.nhs.uk/live-well/exercise/physical-activity-guidelines-older-adults/',
+  },
+  concurrent: {
+    label: 'Schumann 2022, cardio and lifting together',
+    url: 'https://pubmed.ncbi.nlm.nih.gov/34757594/',
+  },
+  healthyDiet: {
+    label: 'WHO healthy diet fact sheet',
+    url: 'https://www.who.int/news-room/fact-sheets/detail/healthy-diet',
+  },
+  fibre: {
+    label: 'Reynolds 2019, fibre, whole grains and health',
+    url: 'https://pubmed.ncbi.nlm.nih.gov/30638909/',
+  },
+  meat: {
+    label: 'World Cancer Research Fund on red and processed meat',
+    url: 'https://www.wcrf.org/research-policy/evidence-for-our-recommendations/limit-red-processed-meat/',
+  },
+  fish: {
+    label: 'NHS advice on fish and shellfish',
+    url: 'https://www.nhs.uk/live-well/eat-well/food-types/fish-and-shellfish-nutrition/',
+  },
+  vegan: {
+    label: 'NHS advice on vegan diets',
+    url: 'https://www.nhs.uk/live-well/eat-well/how-to-eat-a-balanced-diet/the-vegan-diet/',
+  },
+  fuelling: {
+    label: 'ACSM 2016 joint statement on nutrition and performance',
+    url: 'https://pubmed.ncbi.nlm.nih.gov/26891166/',
+  },
+  timing: {
+    label: 'ISSN 2017 position stand on nutrient timing',
+    url: 'https://pubmed.ncbi.nlm.nih.gov/28919842/',
+  },
+  creatine: {
+    label: 'ISSN 2017 position stand on creatine',
+    url: 'https://pubmed.ncbi.nlm.nih.gov/28615996/',
+  },
+  caffeine: {
+    label: 'ISSN 2021 position stand on caffeine',
+    url: 'https://pubmed.ncbi.nlm.nih.gov/33388079/',
+  },
 } as const
 export type SourceId = keyof typeof SOURCES
 

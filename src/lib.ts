@@ -1,5 +1,6 @@
 import {
-  EXERCISES, HOLD_RANGE, SPLITS, pickExercise, slotsFor, type DayType, type Exercise, type Pattern,
+  EXERCISES, HOLD_RANGE, SPLITS, STRETCH_RANGE, isActivity, isLifting, pickExercise, slotsFor, weekSpec,
+  type DayType, type Exercise, type Pattern, type WeekDay,
 } from './data'
 import { ENGINE_VERSION, energyFor, type NoticeId } from './science'
 
@@ -27,7 +28,15 @@ export interface Profile {
   units: Units
   /** Maintenance measured from this person's own logs, once they accept it. */
   measuredTdee?: number
+  /** The workouts this person chose. Missing means the goal decides. */
+  week?: WeekDay[]
+  diet?: Diet
+  /** Foods to leave out of every suggestion. */
+  avoid?: Avoid[]
 }
+
+export type Diet = 'any' | 'pescatarian' | 'vegetarian' | 'vegan'
+export type Avoid = 'gluten' | 'dairy' | 'egg' | 'nuts' | 'fish' | 'shellfish' | 'soy' | 'sesame' | 'pork'
 
 export interface PlanExercise {
   exerciseId: string
@@ -50,6 +59,8 @@ export interface Plan {
   notices?: NoticeId[]
   /** Set when someone keeps their numbers, so we stop asking for a while. */
   keptOn?: string
+  /** Set once someone changes exercises by hand, so we never replace them silently. */
+  edited?: boolean
   createdAt: string
   bmr: number
   tdee: number
@@ -556,44 +567,76 @@ const GOAL_META: Record<Goal, { label: string; blurb: string }> = {
 export const GOAL_LABEL = (g: Goal) => GOAL_META[g].label
 export const GOAL_BLURB = (g: Goal) => GOAL_META[g].blurb
 
+/** Sets and range for one exercise, whether planned, swapped in or added. */
+export function planEntry(ex: Exercise, p: Pick<Profile, 'goal' | 'experience'>, type: DayType = 'full'): PlanExercise {
+  const level = p.experience === 'beginner' ? 0 : p.experience === 'intermediate' ? 1 : 2
+  const base = { exerciseId: ex.id, pattern: ex.pattern }
+  const entry = (sets: number, [repMin, repMax]: [number, number]): PlanExercise => ({ ...base, sets, repMin, repMax })
+
+  switch (ex.pattern) {
+    case 'cardio': return entry(1, ([[20, 30], [30, 40], [40, 60]] as [number, number][])[level])
+    case 'yoga': return entry(1, ([[20, 30], [30, 45], [45, 60]] as [number, number][])[level])
+    case 'sport': return entry(1, ([[30, 45], [45, 60], [60, 90]] as [number, number][])[level])
+    case 'warmup': return entry(1, [8, 10])
+    case 'cooldown': return entry(1, [5, 5])
+    // Short efforts first. Four times four minutes is the protocol in Helgerud 2007.
+    case 'intervals': return level === 2 ? entry(4, [4, 4]) : entry(level === 0 ? 6 : 8, [1, 1])
+    case 'stretch': return entry(2, STRETCH_RANGE)
+  }
+
+  const compound = !!ex.compound
+  const beginner = level === 0
+  const compoundSets = beginner ? 3 : p.goal === 'strength' || p.goal === 'muscle' ? 4 : 3
+  const isoSets = beginner ? 2 : p.goal === 'muscle' ? 3 : 2
+  if (ex.hold) return entry(isoSets, HOLD_RANGE)
+  if (type === 'circuit') return entry(3, [12, 15])
+
+  const small = !compound || ['core', 'shoulder', 'arms', 'calf'].includes(ex.pattern)
+  const reps: [number, number] =
+    p.goal === 'strength' && compound ? (beginner ? [5, 8] : [4, 6])
+      : p.goal === 'strength' ? [8, 10]
+        : p.goal === 'muscle' && compound ? [6, 10]
+          : p.goal === 'recomp' && compound ? [8, 12]
+            : [10, 15]
+  const extra = p.goal === 'fat'
+  return entry(compound ? compoundSets : isoSets, small
+    ? [Math.max(8, reps[0] + (extra ? 2 : 0)), Math.max(12, reps[1] + (extra ? 3 : 2))]
+    : reps)
+}
+
 export function generatePlan(p: Profile): Plan {
   const e = energyFor(p)
 
   const daysWanted = Math.max(1, Math.min(6, p.days))
-  const spec = SPLITS[daysWanted]
+  const chosenWeek = p.week?.length === daysWanted ? p.week : undefined
+  const spec = chosenWeek ? weekSpec(chosenWeek) : SPLITS[daysWanted]
   const seenTypes: Record<string, number> = {}
-  const compoundSets = p.experience === 'beginner' ? 3 : p.goal === 'strength' || p.goal === 'muscle' ? 4 : 3
-  const isoSets = p.experience === 'beginner' ? 2 : p.goal === 'muscle' ? 3 : p.goal === 'strength' ? 2 : 2
 
-  const days: PlanDay[] = spec.map((d) => {
+  const days: PlanDay[] = spec.map((d, dayIndex) => {
     const variant = seenTypes[d.type] ?? 0
     seenTypes[d.type] = variant + 1
+    const activity = chosenWeek?.[dayIndex].activity
     const chosen: string[] = []
-    const slots = slotsFor(d.type, p.goal)
-    const exercises: PlanExercise[] = slots.map((pattern) => {
-      const ex = pickExercise(pattern, p.equipment, variant, chosen, p.goal)
+    const exercises: PlanExercise[] = []
+    let armSlot = 0
+    const add = (pattern: Pattern) => {
+      const picked = isActivity(pattern) && activity && EXERCISES.find((x) => x.id === activity && x.pattern === pattern)
+      // Push days train triceps, pull days biceps, and arm days alternate.
+      const muscle = pattern !== 'arms' ? undefined
+        : d.type === 'push' ? 'Triceps' : d.type === 'pull' ? 'Biceps'
+          : d.type === 'arms' ? (armSlot++ % 2 ? 'Triceps' : 'Biceps') : undefined
+      const ex = picked || pickExercise(pattern, p.equipment, variant, chosen, d.type === 'circuit' ? 'fat' : p.goal, muscle)
+      // Nothing left that this person has the equipment for.
+      if (!ex) return
       chosen.push(ex.id)
-      const compound = !!ex.compound
-      const isIso = !compound || pattern === 'core' || pattern === 'shoulder' || pattern === 'arms' || pattern === 'calf'
-      const reps: [number, number] =
-        p.goal === 'strength' && compound ? (p.experience === 'beginner' ? [5, 8] : [4, 6])
-          : p.goal === 'strength' ? [8, 10]
-            : p.goal === 'muscle' && compound ? [6, 10]
-              : p.goal === 'muscle' ? [10, 15]
-                : p.goal === 'fat' ? [10, 15]
-                  : p.goal === 'recomp' && compound ? [8, 12]
-                    : [10, 15]
-      if (ex.hold) {
-        return { exerciseId: ex.id, pattern, sets: isoSets, repMin: HOLD_RANGE[0], repMax: HOLD_RANGE[1] }
-      }
-      return {
-        exerciseId: ex.id,
-        pattern,
-        sets: compound ? compoundSets : isoSets,
-        repMin: isIso ? Math.max(8, reps[0] + (p.goal === 'fat' ? 2 : 0)) : reps[0],
-        repMax: isIso ? Math.max(12, reps[1] + (p.goal === 'fat' ? 3 : 2)) : reps[1],
-      }
-    })
+      exercises.push(planEntry(ex, p, d.type))
+    }
+    slotsFor(d.type, p.goal).forEach(add)
+    while (isLifting(d.type) && exercises.length < 4) {
+      const before = exercises.length
+      add('core')
+      if (exercises.length === before) break
+    }
     return { name: d.name, type: d.type, focus: d.focus, exercises }
   })
 
@@ -613,7 +656,17 @@ export function generatePlan(p: Profile): Plan {
   }
 }
 
-/** Rep or second range for whatever exercise ends up in a slot. */
+/** How a set is counted: true for a timed hold. */
+export type LogKind = boolean | 'min' | 'stretch'
+export function logKind(ex: Pick<Exercise, 'hold' | 'minutes' | 'stretch'> | undefined): LogKind {
+  return ex?.minutes ? 'min' : ex?.stretch ? 'stretch' : !!ex?.hold
+}
+/** What one set is measured in. */
+export function repUnit(ex: Pick<Exercise, 'hold' | 'minutes' | 'stretch'> | undefined): 'reps' | 'seconds' | 'min' {
+  return ex?.minutes ? 'min' : ex?.hold || ex?.stretch ? 'seconds' : 'reps'
+}
+
+/** Rep, second or minute range for whatever exercise ends up in a slot. */
 export function repRange(ex: Pick<Exercise, 'hold'> | undefined, pe: { repMin: number; repMax: number }): [number, number] {
   if (ex?.hold) return HOLD_RANGE
   // The slot was planned for a timed hold but now has a counted exercise.
@@ -621,20 +674,44 @@ export function repRange(ex: Pick<Exercise, 'hold'> | undefined, pe: { repMin: n
   return [pe.repMin, pe.repMax]
 }
 
-/** Seconds of rest: long enough to keep the next set strong. */
-export function restSeconds(ex: Pick<Exercise, 'compound'> | undefined, goal: Goal): number {
+/** "3 × 8–12", "2 × 20–30 seconds" or "30–40 min". */
+export function setsLabel(ex: Exercise | undefined, pe: Pick<PlanExercise, 'sets' | 'repMin' | 'repMax'>): string {
+  const [a, b] = repRange(ex, pe)
+  const unit = repUnit(ex)
+  const range = a === b ? `${a}` : `${a}–${b}`
+  return `${unit === 'min' && pe.sets === 1 ? '' : `${pe.sets} × `}${range}${unit === 'reps' ? '' : ` ${unit}`}`
+}
+
+/** The planned entry behind a logged exercise, after swaps, edits or additions. */
+export function entryFor(day: PlanDay, log: Pick<ExerciseLog, 'exerciseId'>, index: number, p: Profile): PlanExercise {
+  const exact = day.exercises.find((e) => e.exerciseId === log.exerciseId)
+  if (exact) return exact
+  const ex = EXERCISES.find((x) => x.id === log.exerciseId)
+  const slot = day.exercises[index]
+  if (ex && slot?.pattern === ex.pattern) return slot
+  return ex ? planEntry(ex, p, day.type) : slot ?? day.exercises[0]
+}
+
+/** Seconds of rest: long enough to keep the next set strong. Zero means no timer. */
+export function restSeconds(
+  ex: Pick<Exercise, 'compound' | 'pattern'> | undefined, goal: Goal, type?: DayType, minutes = 1,
+): number {
+  if (ex && isActivity(ex.pattern)) return ex.pattern === 'intervals' ? (minutes >= 4 ? 180 : 90) : 0
+  if (type === 'circuit') return 30
   return ex?.compound ? (goal === 'strength' ? 180 : 120) : 75
 }
 
 export function sessionMinutes(day: PlanDay, goal: Goal): number {
   const seconds = day.exercises.reduce((n, pe) => {
     const ex = EXERCISES.find((x) => x.id === pe.exerciseId)
-    return n + pe.sets * (45 + restSeconds(ex, goal))
+    const work = ex?.minutes ? ((pe.repMin + pe.repMax) / 2) * 60 : 45
+    // Stretches are held on both sides.
+    return n + pe.sets * ((ex?.stretch ? 60 : work) + restSeconds(ex, goal, day.type, pe.repMax))
   }, 0)
-  return Math.round((5 + seconds / 60) / 5) * 5
+  return Math.max(5, Math.round(((isLifting(day.type) ? 5 : 0) + seconds / 60) / 5) * 5)
 }
 
-const MUSCLE_OF: Record<Pattern, string> = {
+const MUSCLE_OF: Partial<Record<Pattern, string>> = {
   pushH: 'Chest', pullH: 'Back', pullV: 'Back', pushV: 'Shoulders', shoulder: 'Shoulders',
   squat: 'Quads', lunge: 'Quads', hinge: 'Glutes and hamstrings', arms: 'Arms', core: 'Core', calf: 'Calves',
 }
@@ -643,7 +720,8 @@ const MUSCLE_OF: Record<Pattern, string> = {
 export function weeklySets(plan: Pick<Plan, 'days'>): { muscle: string; sets: number }[] {
   const out = new Map<string, number>()
   for (const d of plan.days) for (const e of d.exercises) {
-    out.set(MUSCLE_OF[e.pattern], (out.get(MUSCLE_OF[e.pattern]) ?? 0) + e.sets)
+    const muscle = MUSCLE_OF[e.pattern]
+    if (muscle) out.set(muscle, (out.get(muscle) ?? 0) + e.sets)
   }
   return [...out].map(([muscle, sets]) => ({ muscle, sets })).sort((a, b) => b.sets - a.sets)
 }
@@ -801,11 +879,20 @@ export function suggestionFor(
   sessions: Session[],
   repMin: number,
   repMax: number,
-  hold = false,
+  hold: LogKind = false,
 ): { weight: number | null; reps: number; note: string } {
   let done: SetLog[] = []
   for (let i = sessions.length - 1; i >= 0 && !done.length; i--) {
     done = sessions[i].exercises.find((e) => e.exerciseId === exerciseId)?.sets.filter((s) => s.done) ?? []
+  }
+  if (hold === 'stretch') return { weight: null, reps: repMax, note: 'Ease into a gentle pull and breathe. It should never hurt.' }
+  if (hold === 'min') {
+    if (repMin === repMax) return { weight: null, reps: repMin, note: done.length ? 'If the last effort matched the first, add one more.' : 'Finish feeling you could have done one more.' }
+    if (!done.length) return { weight: null, reps: repMin, note: 'Start with the shorter time. Easy is the right effort.' }
+    const last = Math.min(...done.map((s) => s.reps))
+    return last >= repMax
+      ? { weight: null, reps: last, note: 'You reached the full time. Stay here, or pick up the pace a little.' }
+      : { weight: null, reps: Math.min(repMax, Math.max(repMin, last + 2)), note: 'Add a minute or two when it feels comfortable.' }
   }
   if (!done.length) {
     return hold
@@ -909,7 +996,8 @@ export function buildSystemPrompt(
     const sets = s.exercises.map((e) => {
       const done = e.sets.filter((x) => x.done)
       if (!done.length) return null
-      return `${exerciseName(e.exerciseId)}: ${done.map((x) => `${x.weight > 0 ? `${x.weight}kg×` : ''}${x.reps}`).join(', ')}`
+      const unit = repUnit(EXERCISES.find((x) => x.id === e.exerciseId))
+      return `${exerciseName(e.exerciseId)}: ${done.map((x) => `${x.weight > 0 ? `${x.weight}kg×` : ''}${x.reps}`).join(', ')}${unit === 'reps' ? '' : ` ${unit}`}`
     }).filter(Boolean).join('; ')
     return `${s.date} ${s.dayName} — ${sets || 'no completed sets'} (${Math.round(s.durationSec / 60)} min)`
   }).join('\n') || 'No sessions logged yet.'
@@ -931,13 +1019,14 @@ If the question is vague, make one reasonable assumption, state it, and give a c
 
 USER PROFILE
 Name: ${profile.name || 'Athlete'}; sex ${profile.sex}; age ${profile.age}; ${profile.heightCm} cm; ${profile.weightKg} kg; goal ${GOAL_META[profile.goal].label}; experience ${profile.experience}; ${profile.days} days/week; equipment ${profile.equipment}; daily activity ${profile.activity}; units ${profile.units}.
+Diet: ${profile.diet && profile.diet !== 'any' ? profile.diet : 'no restriction given'}${profile.avoid?.length ? `; avoids ${profile.avoid.join(', ')} (treat as an allergy and never suggest foods containing these)` : ''}. Workout types: ${plan.days.map((d) => d.name).join(', ')}.
 
 CURRENT TARGETS
 ${plan.calories} kcal, ${plan.protein} g protein, ${plan.carbs} g carbs, ${plan.fat} g fat, ${plan.fiber} g fibre, ${plan.waterMl} ml water. Estimated resting energy ${plan.bmr} kcal, maintenance ${plan.tdee} kcal${profile.measuredTdee ? ' (measured from their logs)' : ' (equation estimate, often 10% off or more)'}.
 Today so far: ${today.kcal} kcal, ${today.protein} g protein, ${today.carbs} g carbs, ${today.fat} g fat, ${today.fiber.toFixed(0)} g fibre. Remaining: ${Math.max(0, plan.calories - today.kcal)} kcal, ${Math.max(0, plan.protein - today.protein)} g protein.${healthLine}
 
 TRAINING PLAN (${plan.days.length} days)
-${plan.days.map((d) => `${d.name} — ${d.exercises.map((e) => `${exerciseName(e.exerciseId)} ${e.sets}×${e.repMin}–${e.repMax}`).join('; ')}`).join('\n')}
+${plan.days.map((d) => `${d.name} — ${d.exercises.map((e) => `${exerciseName(e.exerciseId)} ${setsLabel(EXERCISES.find((x) => x.id === e.exerciseId), e)}`).join('; ')}`).join('\n')}
 
 ADHERENCE
 ${week} sessions logged this week, ${sessions.length} in total. Streak: ${streakOf(sessions)} days.
@@ -953,7 +1042,9 @@ function offlineAnswer(
   sessions: Session[],
   foods: FoodEntry[],
   healthDays: HealthDay[] = [],
+  foodReply: string | null = null,
 ): string {
+  const lifts = plan.days.filter((d) => isLifting(d.type)).length
   const q = qRaw.toLowerCase()
   const today = nutritionForDay(foods, todayISO())
   const remainingProtein = Math.max(0, Math.round(plan.protein - today.protein))
@@ -990,6 +1081,11 @@ function offlineAnswer(
     return `Because you are under 18, I won't suggest a calorie deficit or supplements. Your body still needs energy to grow. Train with good technique, eat regular meals and sleep well. If your weight worries you, talk to a parent and a doctor or dietitian.`
   }
 
+  if (foodReply) return foodReply
+
+  if (has('type of workout', 'types of workout', 'change my workout', 'change workout', 'different workout', 'other workout', 'yoga', 'pilates', 'tai chi', 'hiit', 'interval training', 'swim', 'cycling', 'bored', 'boring')) {
+    return `You can choose what you do each day${name}. Open Train and tap Change my week. Pick from lifting, circuits, easy cardio, intervals, yoga or Pilates, stretching, and sport or classes.\n\nYour week is now: ${plan.days.map((d) => d.name).join(', ')}. Keep at least two lifting days if you want to build or keep muscle. You can also change the exercises inside any workout with Edit workout.`
+  }
   if (has('plateau', 'stuck', 'not losing', 'no progress', 'stopped losing', 'not seeing')) {
     return `Plateaus are usually a measurement problem before they are a physiology problem${name}.\n\n1. Check the trend, not one weigh-in: compare this week's average to the average 2–3 weeks ago.\n2. If the weight hasn't moved in 3 weeks and you're logging food honestly, drop ~150 kcal from carbs or add 1,500–2,000 steps a day.\n3. If lifts are also flat, you may be under-recovering — sleep and protein first (target ${plan.protein} g/day), then add a deload week.\n\nYour current target is ${plan.calories} kcal. Don't cut harder than ~20% below TDEE (${plan.tdee} kcal); that's where muscle loss and adherence both get worse.`
   }
@@ -997,13 +1093,13 @@ function offlineAnswer(
     return `Soreness is not a scorecard${name}. If it's mild and symmetrical, train — a warm-up usually reduces it. If it's sharp, one-sided, or changes your movement, back off and get it looked at.\n\nFor the next session: keep the same load, reduce sets by ~30%, and prioritise sleep and ${plan.protein} g protein/day. Persistent soreness despite easy weeks can mean your weekly volume jumped too fast — aim for roughly 10–20 hard sets per muscle per week.`
   }
   if (has('cardio', 'steps', 'walk', 'running', 'run ')) {
-    return `For ${GOAL_META[profile.goal].label.toLowerCase()}, cardio is a tool — not the whole plan.${healthLine}\n\nStart with 7,000–9,000 steps/day. Keep 2–3 easy Zone 2 sessions of 25–40 minutes, and put hard intervals on non-leg days or after lifting. Walking is the most fatigue-efficient option because it barely touches recovery. Your strength plan has ${plan.days.length} lifting days; don't add so much cardio that your lifts stall.`
+    return `For ${GOAL_META[profile.goal].label.toLowerCase()}, cardio is a tool — not the whole plan.${healthLine}\n\nStart with 7,000–9,000 steps/day. Keep 2–3 easy Zone 2 sessions of 25–40 minutes, and put hard intervals on non-leg days or after lifting. Walking is the most fatigue-efficient option because it barely touches recovery. Your plan has ${lifts} lifting ${lifts === 1 ? 'day' : 'days'} and ${plan.days.length - lifts} other. You can swap a day for cardio in Train, under Change my week.`
   }
   if (has('protein', 'how much protein')) {
-    return `You're targeting ${plan.protein} g of protein per day (about ${(plan.protein / profile.weightKg).toFixed(1)} g/kg). In 49 trials, muscle gain levelled off at about 1.6 g/kg a day, so more than your target is optional.\n\nSpread it over 3–4 meals of ~${Math.round(plan.protein / 4)} g. Easy anchors: Greek yogurt (~10 g/100 g), cooked chicken breast (~31 g/100 g), eggs (~6 g each), tofu (~12 g/100 g), whey (~24 g/scoop). You have ${remainingProtein} g left today.`
+    return `You're targeting ${plan.protein} g of protein per day (about ${(plan.protein / profile.weightKg).toFixed(1)} g/kg). In 49 trials, muscle gain levelled off at about 1.6 g/kg a day, so more than your target is optional.\n\nSpread it over 3–4 meals of ~${Math.round(plan.protein / 4)} g. ${profile.diet && profile.diet !== 'any' || profile.avoid?.length ? 'For sources that fit how you eat, open Food and tap Advice.' : 'Easy anchors: Greek yogurt (~10 g/100 g), cooked chicken breast (~31 g/100 g), eggs (~6 g each), firm tofu (~17 g/100 g), whey (~24 g/scoop).'} You have ${remainingProtein} g left today.`
   }
   if (has('lose fat', 'lose weight', 'fat loss', 'cutting', 'get lean', 'drop fat', 'body fat', 'shred')) {
-    return `For fat loss, protect muscle while the scale trends down${name}. Keep protein at ${plan.protein} g and a moderate deficit around ${plan.calories} kcal — roughly ${Math.max(0, plan.tdee - plan.calories)} kcal below your estimated maintenance.\n\nLift ${plan.days.length}×/week with the same effort, walk 7,000–10,000 steps a day, and judge progress on the 7-day average over 3 weeks. Around 0.5–1% of bodyweight per week is the usual upper range for keeping muscle, and slower is fine; faster usually costs muscle, training quality or adherence.`
+    return `For fat loss, protect muscle while the scale trends down${name}. Keep protein at ${plan.protein} g and a moderate deficit around ${plan.calories} kcal — roughly ${Math.max(0, plan.tdee - plan.calories)} kcal below your estimated maintenance.\n\n${lifts ? `Lift ${lifts}×/week with the same effort` : 'Add two lifting days a week'}, walk 7,000–10,000 steps a day, and judge progress on the 7-day average over 3 weeks. Around 0.5–1% of bodyweight per week is the usual upper range for keeping muscle, and slower is fine; faster usually costs muscle, training quality or adherence.`
   }
   if (has('gain weight', 'bulk', 'surplus', 'build muscle', 'put on muscle', 'size')) {
     return `To build muscle, keep the surplus small${name}. Your target is ${plan.calories} kcal with ${plan.protein} g protein — roughly ${Math.max(0, plan.calories - plan.tdee)} kcal above maintenance.\n\nA gain of 0.1–0.25% of bodyweight per week is enough for most lifters. Progress load or reps on the main lifts, sleep 7–9 hours, and review the weekly average. If the scale climbs faster than that for 3 weeks, trim ~150 kcal from carbs or fat.`
@@ -1045,7 +1141,7 @@ function offlineAnswer(
     return `Warm-up: 5 minutes of easy movement, then 2–3 progressively heavier sets of the first exercise. Save long static stretching for after training or separate sessions.\n\nFor your ${plan.days[0]?.name ?? 'first'} day, start with the first compound: empty bar or light dumbbells × 10, then ~50%, ~75%, then your working weight. That's it.`
   }
   if (has('split', 'program', 'routine', 'days', 'plan')) {
-    return `You're on a ${plan.days.length}-day split: ${plan.days.map((d) => d.name).join(', ')}. It's built around ${plan.days.length <= 3 ? 'full-body frequency' : 'a balanced push/pull/legs structure'} and your ${profile.equipment} setup.\n\nRun it for at least 8 weeks before changing the structure. Progress load or reps first, then add a set, then consider a different split. The best split is the one you can repeat.`
+    return `You're on a ${plan.days.length}-day plan: ${plan.days.map((d) => d.name).join(', ')}. ${lifts} of those ${lifts === 1 ? 'is a lifting day' : 'are lifting days'}. To change the mix, open Train and tap Change my week.\n\nRun it for at least 8 weeks before changing the structure. Progress load or reps first, then add a set, then consider a different split. The best split is the one you can repeat.`
   }
   if (has('bench', 'bench press')) {
     return `Bench progress is usually a technique and frequency problem before it is a programme problem${name}.\n\nBench 2–3×/week: one heavier day in the 4–6 rep range, one moderate day at 6–10, and keep 1–2 reps in reserve. Pull your shoulder blades back and down, keep your forearms vertical under the bar, and touch the same spot on your chest every rep. Add 1–2.5 kg only when all sets hit the top of the range with clean form.\n\nIf the bar stalls halfway, add a close-grip or pin press for 2–3 sets of 6–8. If it stalls off the chest, add a paused bench for 3 sets of 3–5.`
@@ -1153,17 +1249,19 @@ export async function askCoach(
   healthDays: HealthDay[] = [],
 ): Promise<string> {
   const question = history[history.length - 1]?.content ?? ''
+  const builtIn = async () => {
+    const [{ foodAnswer }] = await Promise.all([import('./coachFood'), new Promise((r) => setTimeout(r, 350))])
+    return offlineAnswer(question, profile, plan, sessions, foods, healthDays, foodAnswer(question, profile, plan, foods, sessions))
+  }
   if (ai.provider === 'offline' || !onlineAiAllowed(profile, ai.provider)) {
-    await new Promise((r) => setTimeout(r, 350))
-    return offlineAnswer(question, profile, plan, sessions, foods, healthDays)
+    return builtIn()
   }
 
   if (ai.provider === 'baseline') {
     // A build without a deployed proxy still works: fall back to the local
     // engine rather than failing the first conversation.
     if (!hostedAiReady()) {
-      await new Promise((r) => setTimeout(r, 350))
-      return offlineAnswer(question, profile, plan, sessions, foods, healthDays)
+      return builtIn()
     }
     const pro = subscriptionIsPro(subscription)
     const system = buildSystemPrompt(profile, plan, sessions, foods, healthDays)

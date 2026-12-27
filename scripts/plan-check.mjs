@@ -7,7 +7,9 @@ const bundle = await build({
   stdin: {
     contents: [
       "export { generatePlan, suggestionFor, isoAddDays, weekStart, kgToDisplay, round } from './src/lib'",
-      "export { EXERCISES, EQUIP_SETS } from './src/data'",
+      "export { EXERCISES, EQUIP_SETS, DAY_INFO, PRESETS, isActivity, presetWeek, ACTIVITY_CHOICE } from './src/data'",
+      "export { sessionMinutes, setsLabel, weeklySets, entryFor, planEntry } from './src/lib'",
+      "export { weekCheck, activeMinutes } from './src/week'",
     ].join('\n'),
     resolveDir: process.cwd(),
     loader: 'ts',
@@ -142,6 +144,67 @@ for (const tz of ['UTC', 'Pacific/Auckland', 'Pacific/Kiritimati', 'America/Los_
   assert.equal(weekStart('2026-12-25'), '2026-12-21', `${tz}: Monday week start`)
 }
 
+// 7. Every kind of week someone can choose gives a usable plan for every body of kit.
+const { DAY_INFO, PRESETS, isActivity, ACTIVITY_CHOICE, sessionMinutes, setsLabel, entryFor, planEntry, weekCheck, activeMinutes } = mod
+let weeks = 0
+const experiences = ['beginner', 'intermediate', 'advanced']
+const checkPlan = (p, at) => {
+  const plan = generatePlan(p)
+  assert.equal(plan.days.length, p.days, at)
+  assert.equal(new Set(plan.days.map((d) => d.name)).size, p.days, `${at}: workout names must be unique`)
+  for (const d of plan.days) {
+    const lifting = DAY_INFO[d.type].group === 'Lifting'
+    const ids = d.exercises.map((e) => e.exerciseId)
+    assert.equal(new Set(ids).size, ids.length, `${at}: ${d.name} repeats an exercise`)
+    assert.ok(d.exercises.length >= (lifting ? 4 : 1), `${at}: ${d.name} has ${d.exercises.length}`)
+    for (const e of d.exercises) {
+      const ex = byId.get(e.exerciseId)
+      assert.ok(isActivity(ex.pattern) || ex.equipment.some((q) => EQUIP_SETS[p.equipment].includes(q)), `${at}: ${ex.id} needs other kit`)
+      assert.equal(isActivity(ex.pattern), !lifting, `${at}: ${ex.id} in ${d.name}`)
+      if (d.type === 'push') assert.doesNotMatch(ex.primary, /Biceps/, `${at}: ${ex.id} on a push day`)
+      if (d.type === 'pull' && ex.pattern === 'arms') assert.match(ex.primary, /Biceps/, `${at}: ${ex.id} on a pull day`)
+      assert.match(setsLabel(ex, e), /^\d/)
+    }
+    const minutes = sessionMinutes(d, p.goal)
+    assert.ok(minutes >= 5 && minutes <= 120, `${at}: ${d.name} takes ${minutes} min`)
+  }
+  weeks++
+  return plan
+}
+for (const equipment of ['gym', 'home', 'bodyweight']) for (const goal of goals) for (const experience of experiences) {
+  const who = { ...base, equipment, goal, experience }
+  for (let days = 1; days <= 6; days++) for (const preset of PRESETS) {
+    if (days < preset.days[0] || days > preset.days[1]) continue
+    const plan = checkPlan({ ...who, days, week: preset.week(days) }, `${equipment} ${goal} ${experience} ${preset.id} ${days}`)
+    for (const age of [15, 30, 70]) for (const n of weekCheck(plan.days, { ...who, age })) assert.ok(n.text.length > 20 && !/undefined|NaN/.test(n.text), n.text)
+  }
+  for (const type of Object.keys(DAY_INFO)) {
+    checkPlan({ ...who, days: 2, week: [{ type }, { type }] }, `${equipment} ${goal} ${type}`)
+    for (const ex of EXERCISES.filter((e) => e.pattern === ACTIVITY_CHOICE[type])) {
+      const plan = checkPlan({ ...who, days: 1, week: [{ type, activity: ex.id }] }, `${type} ${ex.id}`)
+      assert.ok(plan.days[0].exercises.some((e) => e.exerciseId === ex.id), `${type} should use ${ex.id}`)
+    }
+  }
+}
+// The week check matches hand-worked totals and the published thresholds.
+const week = (p, ...types) => generatePlan({ ...base, goal: 'recomp', ...p, days: types.length, week: types.map((t) => (typeof t === 'string' ? { type: t } : t)) }).days
+assert.equal(activeMinutes(week({}, 'cardio')), 35, 'one 30 to 40 minute walk')
+assert.equal(activeMinutes(week({}, { type: 'cardio', activity: 'easy-run' })), 70, 'running minutes count double')
+assert.equal(activeMinutes(week({}, 'intervals')), 40, '9 + 5 easy, 8 hard counted twice, 12 easy between: 42')
+assert.equal(activeMinutes(week({}, 'yoga', 'stretch', 'full')), 0)
+const says = (p, days, re) => weekCheck(days, { ...base, goal: 'recomp', ...p }).some((n) => re.test(n.text))
+assert.ok(says({}, week({}, 'full', 'full'), /at least twice a week/))
+assert.ok(says({ goal: 'muscle' }, week({}, 'cardio', 'yoga'), /needs lifting/))
+assert.ok(says({ age: 15 }, week({}, 'full', 'full'), /60 active minutes/) && !says({ age: 15 }, week({}, 'full', 'full'), /150/))
+assert.ok(says({ age: 70 }, week({}, 'full', 'full'), /balance/) && !says({ age: 70 }, week({}, 'yoga', 'yoga'), /balance/))
+assert.ok(says({}, week({}, 'intervals'), /doctor/))
+// Activities are logged in their own units and never ask for weight.
+assert.match(suggestionFor('brisk-walk', [], 20, 30, 'min').note, /shorter time/)
+assert.equal(suggestionFor('x', [{ exercises: [{ exerciseId: 'x', sets: [{ weight: 0, reps: 24, done: true }] }] }], 20, 30, 'min').reps, 26)
+const lift = generatePlan({ ...base, goal: 'recomp' }).days[0]
+assert.equal(entryFor(lift, { exerciseId: 'brisk-walk' }, 0, { ...base, goal: 'recomp' }).pattern, 'cardio', 'an added activity keeps its own range')
+
+console.log(`plan-check: ${weeks.toLocaleString()} chosen weeks are complete, use available kit and fit their type`)
 console.log(
   `plan-check: ${checked * goals.length} plans across ${checked} split sizes are goal-specific, ` +
     `equipment-safe and within volume bounds`,

@@ -1,4 +1,5 @@
 import { nutritionForDay, waterForDay, healthForDay, healthSummary, todayISO, weekStart, isoAddDays, weekdayShort, formatDate, weightUnit, kgToDisplay, weeklySessionCount, streakOf, fmt, sessionMinutes } from '../lib'
+import { foodTips } from '../nutrition'
 import { useApp } from '../store'
 import { WeekBar } from '../evidence'
 import { TargetUpdate } from '../TargetUpdate'
@@ -10,6 +11,7 @@ export function Today() {
   const plan = state.plan!
   const today = todayISO()
   const nutrition = nutritionForDay(state.foods, today)
+  const tip = foodTips(profile, plan, state.foods, today, 1)[0]
   const dayWater = waterForDay(state.water ?? [], today)
   const ws = weekStart(today)
   const week = Array.from({ length: 7 }, (_, i) => isoAddDays(ws, i))
@@ -111,8 +113,9 @@ export function Today() {
               <MacroBar label="Water" value={dayWater / 1000} max={plan.waterMl / 1000} unit="L" digits={1} color="var(--water)" />
             </div>
           </div>
-          <div className="hint" style={{ marginTop: 14 }}>
-            <Icon name="info" size={14} /> Protein first. Then fill the rest with food you can repeat.
+          <div className="row between wrap food-tip">
+            <span className="small">{tip ? <><b>{tip.title}.</b> {tip.foods?.length ? `Try ${tip.foods.map((f) => f.name.split(',')[0].toLowerCase()).join(', ')}.` : ''}</> : 'Have protein at every meal, then fill the rest with food you enjoy.'}</span>
+            <button className="btn sm ghost" onClick={() => { sessionStorage.setItem('baseline.food', 'advice'); go({ name: 'app', tab: 'fuel' }) }}>Food advice</button>
           </div>
         </div>
 

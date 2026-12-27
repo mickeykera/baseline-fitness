@@ -11,7 +11,9 @@ import {
 import { Working } from '../evidence'
 import { energyFor } from '../science'
 import { MeasureProgress } from '../TargetUpdate'
+import { canEatMeal, foodNote, mealIdeasFor } from '../nutrition'
 import { useApp } from '../store'
+import { Advice } from './Advice'
 import { Field, Icon, MacroBar, Modal, Ring, Toggle } from '../ui'
 
 const MEALS: { id: MealSlot; label: string; icon: string }[] = [
@@ -63,6 +65,8 @@ function buildEntry(sel: Selected, date: string, meal: MealSlot, qty: number): F
 export function Fuel() {
   const { state, update, toast, go } = useApp()
   const plan = state.plan!
+  const [view, setView] = useState<'log' | 'advice'>(() => (sessionStorage.getItem('baseline.food') === 'advice' ? 'advice' : 'log'))
+  useEffect(() => sessionStorage.removeItem('baseline.food'), [])
   const [date, setDate] = useState(todayISO())
   const [addOpen, setAddOpen] = useState(false)
   const [addMeal, setAddMeal] = useState<MealSlot>(suggestedMealSlot())
@@ -122,11 +126,11 @@ export function Fuel() {
     return out.slice(0, 9)
   }, [favorites, customById, state.foods])
 
-  const mealIdeasToGo = useMemo(() => {
-    const kcalLeft = Math.max(0, remainingKcal)
-    const pool = MEAL_IDEAS.filter((m) => m.kcal <= Math.max(kcalLeft + 260, 380))
-    return (pool.length ? pool : MEAL_IDEAS).slice(0, 3)
-  }, [remainingKcal])
+  const mealIdeasToGo = useMemo(
+    () => mealIdeasFor(state.profile!, { kcal: remainingKcal, protein: remainingProtein }),
+    [state.profile, remainingKcal, remainingProtein],
+  )
+  const allIdeas = useMemo(() => MEAL_IDEAS.filter((m) => canEatMeal(state.profile!, m.id)), [state.profile])
 
   const weekDays = useMemo(() => Array.from({ length: 7 }, (_, i) => isoAddDays(todayISO(), -(6 - i))), [])
   const weekNutrition = useMemo(() => weekDays.map((d) => ({
@@ -462,6 +466,7 @@ export function Fuel() {
   /* --------------------------------------------------------------- render */
 
   const selectedInfo = selected ? selectedBase(selected) : null
+  const libraryNote = selected?.kind === 'library' ? foodNote(selected.item, plan) : null
   const selectedMacros = selectedInfo ? scaleMacros(selectedInfo, Math.max(0.25, Number(qty) || 1)) : null
   const isFavoriteSelected = selected?.kind === 'library' ? favorites.includes(selected.item.id)
     : selected?.kind === 'custom' ? favorites.includes(selected.item.id) : false
@@ -472,14 +477,15 @@ export function Fuel() {
       <div className="page-head" style={{ marginBottom: 2 }}>
         <div>
           <h1>Food</h1>
-          <div className="sub">What you have eaten against today’s target.</div>
+          <div className="sub">{view === 'log' ? 'What you have eaten against today’s target.' : 'What to eat, based on your plan and your log.'}</div>
         </div>
-        <div className="row wrap" style={{ gap: 8 }}>
-          <button className="btn ghost" onClick={() => setTemplateOpen(true)}><Icon name="bookmark" size={15} /> Templates</button>
-          <button className="btn blue" onClick={() => openAdd()}><Icon name="plus" size={15} /> Log food</button>
+        <div className="seg" role="group" aria-label="Food view">
+          <button className={view === 'log' ? 'on' : ''} aria-pressed={view === 'log'} onClick={() => setView('log')}>Log</button>
+          <button className={view === 'advice' ? 'on' : ''} aria-pressed={view === 'advice'} onClick={() => setView('advice')}>Advice</button>
         </div>
       </div>
 
+      {view === 'advice' ? <Advice /> : <>
       <div className="row between wrap fuel-toolbar">
         <div className="seg">
           <button onClick={() => setDate(isoAddDays(date, -1))} aria-label="Previous day"><Icon name="left" size={14} /></button>
@@ -489,6 +495,8 @@ export function Fuel() {
         <div className="row wrap" style={{ gap: 8 }}>
           <button className="btn ghost sm" onClick={copyYesterday}><Icon name="copy" size={14} /> Copy yesterday</button>
           <button className="btn ghost sm" onClick={() => go({ name: 'app', tab: 'settings' })}><Icon name="edit" size={14} /> Edit targets</button>
+          <button className="btn ghost sm" onClick={() => setTemplateOpen(true)}><Icon name="bookmark" size={14} /> Templates</button>
+          <button className="btn blue" onClick={() => openAdd()}><Icon name="plus" size={15} /> Log food</button>
         </div>
       </div>
 
@@ -654,7 +662,7 @@ export function Fuel() {
               <button className="link-btn" onClick={() => openAdd()}>Browse</button>
             </div>
             <p className="tiny dim" style={{ marginBottom: 12 }}>
-              {remainingKcal > 0 ? `${Math.round(remainingKcal)} kcal left.` : 'You are at target for today.'} One-tap meal ideas that fit:
+              {remainingKcal > 0 ? `${Math.round(remainingKcal)} kcal left.` : 'You are at target for today.'} {mealIdeasToGo.length ? 'Meals that fit:' : 'If you are still hungry, eat something with protein or vegetables.'}
             </p>
             <div className="stack-sm">
               {mealIdeasToGo.map((idea) => (
@@ -884,7 +892,7 @@ export function Fuel() {
             <div className="food-tab-body">
               <p className="small dim" style={{ marginBottom: 10 }}>Evidence-friendly meals built around a protein anchor. Tap one to adjust the portion before adding.</p>
               <div className="idea-grid">
-                {MEAL_IDEAS.map((idea) => (
+                {allIdeas.map((idea) => (
                   <button key={idea.id} className={`idea-card ${selected?.kind === 'idea' && selected.item.id === idea.id ? 'on' : ''}`} onClick={() => choose({ kind: 'idea', item: idea })}>
                     <div className="row between" style={{ gap: 8 }}>
                       <span className="strong" style={{ fontSize: 14 }}>{idea.name}</span>
@@ -906,6 +914,7 @@ export function Fuel() {
                 <div style={{ minWidth: 0 }}>
                   <div className="strong add-drawer-name">{selectedInfo.name}</div>
                   <div className="tiny dim">{selectedInfo.brand ? `${selectedInfo.brand} · ` : ''}{selectedInfo.serving}</div>
+                  {libraryNote?.text && <div className="small food-note">{libraryNote.text}</div>}
                   {selectedInfo.note && selected.kind === 'idea' && <div className="tiny dim" style={{ marginTop: 2 }}>{selectedInfo.note}</div>}
                 </div>
                 <div className="add-drawer-kcal">
@@ -1003,6 +1012,7 @@ export function Fuel() {
           )}
         </Modal>
       )}
+      </>}
     </div>
   )
 }

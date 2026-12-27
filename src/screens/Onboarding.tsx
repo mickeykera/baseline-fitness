@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
-import { EXERCISES } from '../data'
+import { EXERCISES, PRESETS, presetWeek, type PresetId } from '../data'
 import {
-  generatePlan, cmToDisplay, displayToCm, kgToDisplay, displayToKg, todayISO,
+  generatePlan, sessionMinutes, cmToDisplay, displayToCm, kgToDisplay, displayToKg, todayISO,
   type Profile, type Goal, type Units,
 } from '../lib'
 import { useApp } from '../store'
 import { MacroBarbell, Notices, Working } from '../evidence'
 import { energyFor } from '../science'
+import { WeekEditor } from '../PlanEditor'
 import { Field, Icon, Logo } from '../ui'
 
 interface Form {
@@ -21,6 +22,7 @@ interface Form {
   days: number
   equipment: Profile['equipment']
   activity: Profile['activity']
+  style: PresetId
 }
 
 const GOALS: { id: Goal; title: string; desc: string }[] = [
@@ -32,7 +34,7 @@ const GOALS: { id: Goal; title: string; desc: string }[] = [
 
 const DEFAULT_FORM: Form = {
   name: '', sex: 'male', age: 30, height: 175, weight: 75, units: 'metric',
-  goal: 'fat', experience: 'beginner', days: 3, equipment: 'gym', activity: 'light',
+  goal: 'fat', experience: 'beginner', days: 3, equipment: 'gym', activity: 'light', style: 'auto',
 }
 
 /** Start from the details already entered in the calculator on the home page. */
@@ -54,6 +56,8 @@ export function Onboarding() {
   const [step, setStep] = useState(0)
   const [plan, setPlan] = useState<ReturnType<typeof generatePlan> | null>(null)
   const [form, setForm] = useState<Form>(initialForm)
+  const [week, setWeek] = useState<Profile['week']>()
+  const [editing, setEditing] = useState(false)
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }))
 
@@ -80,6 +84,7 @@ export function Onboarding() {
       equipment: form.equipment,
       activity: form.activity,
       units: form.units,
+      ...(week ? { week } : {}),
     }
   }
 
@@ -96,8 +101,9 @@ export function Onboarding() {
   function next() {
     if (!valid) { toast('Check your age, height and weight', 'ink'); return }
     if (step < 2) { setStep(step + 1); scrollTo(0, 0); return }
-    const p = profileOf()
-    setPlan(generatePlan(p))
+    const chosen = presetWeek(form.style, form.days)
+    setWeek(chosen)
+    setPlan(generatePlan({ ...profileOf(), week: chosen }))
     setStep(3)
     scrollTo(0, 0)
   }
@@ -212,7 +218,15 @@ export function Onboarding() {
                 <Field label="Days per week you can train">
                   <div className="pill-row">
                     {[1, 2, 3, 4, 5, 6].map((d) => (
-                      <button key={d} className={`chip ${form.days === d ? 'on' : ''}`} onClick={() => set('days', d)}>{d}</button>
+                      <button key={d} className={`chip ${form.days === d ? 'on' : ''}`} onClick={() => setForm((f) => ({ ...f, days: d, style: PRESETS.some((p) => p.id === f.style && d >= p.days[0] && d <= p.days[1]) ? f.style : 'auto' }))}>{d}</button>
+                    ))}
+                  </div>
+                </Field>
+
+                <Field label="Kind of workouts" hint={`${PRESETS.find((p) => p.id === form.style)!.desc}. You can change any day later.`}>
+                  <div className="pill-row">
+                    {PRESETS.filter((p) => form.days >= p.days[0] && form.days <= p.days[1]).map((p) => (
+                      <button key={p.id} className={`chip ${form.style === p.id ? 'on' : ''}`} aria-pressed={form.style === p.id} onClick={() => set('style', p.id)}>{p.label}</button>
                     ))}
                   </div>
                 </Field>
@@ -254,10 +268,15 @@ export function Onboarding() {
                       <div style={{ fontWeight: 600, fontSize: 14 }}>{d.name}</div>
                       <div className="tiny dim">{d.focus}</div>
                     </div>
-                    <div className="tiny dim mono">{d.exercises.length} exercises, {d.exercises.reduce((n, e) => n + e.sets, 0)} sets</div>
+                    <div className="tiny dim mono">about {sessionMinutes(d, form.goal)} min</div>
                   </div>
                 ))}
+                <button className="btn ghost sm" style={{ marginTop: 12 }} onClick={() => setEditing(true)}><Icon name="edit" size={14} /> Change my week</button>
               </div>
+              {editing && (
+                <WeekEditor profile={profileOf()} days={plan.days} onClose={() => setEditing(false)}
+                  onSave={(c) => { setWeek(c.profile.week); set('days', c.days.length); setPlan({ ...generatePlan(c.profile), days: c.days }); setEditing(false) }} />
+              )}
 
               <div className="callout" style={{ marginTop: 14 }}>
                 <Icon name="zap" size={16} />

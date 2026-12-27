@@ -203,6 +203,14 @@ export interface MealIdea {
   tags: string[]
 }
 
+const mixes: [string, [string, number][]][] = []
+function mix(id: string, name: string, slot: MealSlot, description: string, parts: [string, number][], tags: string[]): MealIdea {
+  mixes.push([id, parts])
+  const sum = (k: 'kcal' | 'protein' | 'carbs' | 'fat' | 'fiber') =>
+    Math.round(parts.reduce((n, [food, qty]) => n + FOOD_BY_ID.get(food)![k] * qty, 0))
+  return { id, name, slot, description, tags, kcal: sum('kcal'), protein: sum('protein'), carbs: sum('carbs'), fat: sum('fat'), fiber: sum('fiber') }
+}
+
 export const MEAL_IDEAS: MealIdea[] = [
   {
     id: 'protein-oats', name: 'Protein oats & banana', slot: 'breakfast',
@@ -262,9 +270,44 @@ export const MEAL_IDEAS: MealIdea[] = [
   {
     id: 'lentil-bolognese', name: 'Lentil bolognese', slot: 'dinner',
     description: '150 g cooked lentils, marinara, 150 g whole-wheat pasta and a little parmesan.',
-    kcal: 545, protein: 30, carbs: 75, fat: 14, fiber: 15, tags: ['vegan', 'fibre'],
+    kcal: 545, protein: 30, carbs: 75, fat: 14, fiber: 15, tags: ['fibre'],
   },
+  // These are added up from the food library, so the numbers always agree with it.
+  mix('soy-porridge', 'Peanut butter soy porridge', 'breakfast',
+    '60 g oats cooked in 240 ml soy milk, 1 scoop pea protein, 1 tbsp peanut butter and 75 g berries.',
+    [['oats', 0.75], ['soy-milk', 1], ['pea-protein', 1], ['peanut-butter', 0.5], ['mixed-berries', 0.5]], ['high protein']),
+  mix('tofu-scramble', 'Tofu scramble tacos', 'breakfast',
+    '200 g firm tofu scrambled with 1 bell pepper and 50 g spinach, in 2 corn tortillas.',
+    [['tofu-firm', 2], ['bell-pepper', 1], ['spinach', 0.5], ['tortilla-corn', 2]], ['high protein']),
+  mix('berry-pea-smoothie', 'Berry protein smoothie', 'breakfast',
+    '1 scoop pea protein, 1 banana, 150 g frozen berries and 1 tbsp chia seeds, blended with water.',
+    [['pea-protein', 1], ['banana', 1], ['mixed-berries', 1], ['chia', 0.5]], ['quick', 'fibre']),
+  mix('lentil-quinoa-salad', 'Lentil and quinoa salad', 'lunch',
+    '200 g cooked lentils, 185 g cooked quinoa, tomato, cucumber and 2 tsp olive oil with lemon.',
+    [['lentils', 2], ['quinoa', 1], ['tomato', 1], ['cucumber', 1], ['olive-oil', 0.67]], ['fibre', 'meal prep']),
+  mix('salmon-potato-salad', 'Salmon and potato salad', 'lunch',
+    '120 g cooked salmon, 250 g boiled potatoes, 150 g green beans and 1 tsp olive oil.',
+    [['salmon', 1.2], ['potato', 1.25], ['green-beans', 1], ['olive-oil', 0.33]], ['omega-3']),
+  mix('black-bean-chilli', 'Black bean chilli and rice', 'dinner',
+    '200 g cooked black beans in 125 g tomato sauce with 1 bell pepper, 150 g cooked rice and salsa.',
+    [['black-beans', 2], ['marinara', 1], ['bell-pepper', 1], ['white-rice', 0.75], ['salsa', 1]], ['fibre', 'meal prep']),
+  mix('chicken-traybake', 'Chicken and vegetable traybake', 'dinner',
+    '150 g cooked chicken breast, 200 g potatoes and 200 g roast vegetables.',
+    [['chicken-breast', 1.5], ['potato', 1], ['roast-veg', 1]], ['high protein']),
+  mix('pea-shake', 'Banana pea-protein shake', 'snack',
+    '1 scoop pea protein and 1 banana, blended with water and ice.',
+    [['pea-protein', 1], ['banana', 1]], ['quick', 'high protein']),
+  mix('eggs-apple', 'Boiled eggs and an apple', 'snack',
+    '2 boiled eggs and 1 apple.', [['egg', 2], ['apple', 1]], ['no cook']),
+  mix('edamame-orange', 'Edamame and an orange', 'snack',
+    '150 g shelled edamame with a pinch of salt, and 1 orange.', [['edamame', 1.5], ['orange', 1]], ['high protein', 'fibre']),
+  mix('chickpea-snack', 'Spiced chickpeas and grapes', 'snack',
+    '100 g cooked chickpeas roasted with paprika, and 150 g grapes.', [['chickpeas', 1], ['grapes', 1]], ['fibre']),
 ]
+
+export type MixPart = [foodId: string, servings: number]
+/** Library foods behind each meal, where the meal is built from the library. */
+export const MEAL_PARTS = new Map(mixes)
 
 export function emptyMacros() {
   return { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 }
